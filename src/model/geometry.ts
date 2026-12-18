@@ -3,6 +3,7 @@
 /** Computes orthogonal route geometry and RG-10 endpoint clearances in SVG units. */
 
 import { clip, expand, freeSpans, runs, type Bounds, type Run, type Span } from "./clearance.ts";
+import { clearPath, separate, type Corridor } from "./corridors.ts";
 import { detour } from "./detour.ts";
 import type { ConnectorKind, Point } from "./notation.ts";
 
@@ -205,6 +206,8 @@ type RouteOptions = Faces &
     source: Point;
     target: Point;
     rule: ConnectorRule;
+    proposal?: readonly Point[] | undefined;
+    lanes?: Corridor | undefined;
     obstacles?: readonly Bounds[] | undefined;
     onDetour?: (() => void) | undefined;
     nearby?: ((area: Bounds) => readonly Bounds[]) | undefined;
@@ -226,6 +229,8 @@ export function route({
   tFace,
   rule,
   waypoints,
+  proposal,
+  lanes,
   obstacles = [],
   nearby,
   onDetour,
@@ -235,9 +240,45 @@ export function route({
   }
   // Short opposing run-outs can cross. A straight route preserves endpoint order.
   const straight = facesAlongLine({ from: source, to: target }, { sFace, tFace });
-  if (straight && !obstacles.length && !nearby) {
+  const [s, t] = runOuts({ source, target, sFace, tFace, rule });
+  const valid = (path: readonly Point[]): boolean => {
+    const a = path[0],
+      b = path.at(-1);
+    if (!a || !b || a.x !== s.x || a.y !== s.y || b.x !== t.x || b.y !== t.y) {
+      return false;
+    }
+    const full = normalizePoints([source, ...path, target]);
+    return (
+      !reverses(full) &&
+      clearPath(path, nearby ?? (() => obstacles)) &&
+      approachWarnings(full, rule, { sFace, tFace }).length === 0
+    );
+  };
+  const middle = elbows(s, t, { sFace, tFace });
+  const path =
+    proposal && valid(proposal)
+      ? proposal
+      : detour(straight ? [s, t] : [s, ...middle, t], obstacles, { nearby, onDetour });
+  const adjusted = path && lanes ? separate(normalizePoints(path), lanes, valid) : path;
+  if (straight && (!adjusted || adjusted.length <= 2)) {
     return normalizePoints([source, target]);
   }
+  return normalizePoints([source, ...(adjusted ?? [s, ...middle, t]), target]);
+}
+function reverses(points: readonly Point[]): boolean {
+  return points.some((b, i) => {
+    const a = points[i - 1],
+      c = points[i + 1];
+    return a && c && (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y) < 0;
+  });
+}
+export function runOuts({
+  source,
+  target,
+  sFace,
+  tFace,
+  rule,
+}: RouteOptions): readonly [Point, Point] {
   const s = project(source, {
     normal: normals[sFace],
     length: 12 + (rule.end === "source" ? rule.length : 0),
@@ -246,14 +287,8 @@ export function route({
     normal: normals[tFace],
     length: 12 + (rule.end === "target" ? rule.length : 0),
   });
-  const middle = elbows(s, t, { sFace, tFace });
-  const path = detour(straight ? [s, t] : [s, ...middle, t], obstacles, { nearby, onDetour });
-  if (straight && (!path || path.length <= 2)) {
-    return normalizePoints([source, target]);
-  }
-  return normalizePoints([source, ...(path ?? [s, ...middle, t]), target]);
+  return [s, t];
 }
-
 function elbows(s: Point, t: Point, { sFace, tFace }: Faces): Point[] {
   const sh = normals[sFace].x !== 0,
     th = normals[tFace].x !== 0;

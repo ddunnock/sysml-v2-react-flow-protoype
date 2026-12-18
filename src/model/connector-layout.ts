@@ -3,6 +3,7 @@
 /** Plans RG-10 paths, endpoint clearance, labels and approach diagnostics. */
 
 import { type Bounds, clip, runs, expand } from "./clearance.ts";
+import type { Corridor } from "./corridors.ts";
 import {
   type ConnectorRule,
   connectorRegistry,
@@ -33,6 +34,8 @@ export type ConnectorInput = Readonly<{
 export type RouteSpace = Readonly<{
   obstacles: readonly Bounds[];
   reserved: readonly Bounds[];
+  proposal?: readonly Point[] | undefined;
+  lanes?: Corridor | undefined;
   onDetour?: () => void;
   nearbyObstacles?: (area: Bounds) => readonly Bounds[];
   nearbyReserved?: (area: Bounds) => readonly Bounds[];
@@ -184,7 +187,7 @@ function planRoute(
   const known = data && Object.hasOwn(connectorRegistry, data.kind);
   const rule = known ? connectorRegistry[data.kind] : connectorRegistry.connect;
 
-  const { obstacles, nearbyObstacles: nearby, onDetour } = space ?? {};
+  const { obstacles, nearbyObstacles: nearby, onDetour, proposal, lanes } = space ?? {};
   const points = route({
     source,
     target,
@@ -192,6 +195,8 @@ function planRoute(
     tFace: targetPosition,
     rule,
     waypoints: data?.waypoints,
+    proposal,
+    lanes,
     obstacles,
     nearby,
     onDetour,

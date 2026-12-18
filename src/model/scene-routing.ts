@@ -108,5 +108,6 @@ export function routeScene(
     textBounds.push(...nodeTextBounds(layout, origin, measure));
   }
   const inputs = edges.flatMap((edge) => routeInput(edge, positions, frames));
-  return route(inputs, { ...routing, obstacles, textBounds });
+  const { router = route, ...options } = routing;
+  return router(inputs, { ...options, obstacles, textBounds });
 }

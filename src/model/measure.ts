@@ -89,9 +89,15 @@ export function truncate(text: string, { width, font, measure }: TextMetrics): s
     return text;
   }
   const chars = Array.from(text);
-  let length = chars.length;
-  while (length > 0 && measure(chars.slice(0, length).join("") + "…", { font }) > width) {
-    length--;
+  let length = 0,
+    upper = chars.length;
+  while (length < upper) {
+    const mid = Math.ceil((length + upper) / 2);
+    if (measure(chars.slice(0, mid).join("") + "…", { font }) <= width) {
+      length = mid;
+    } else {
+      upper = mid - 1;
+    }
   }
   return chars.slice(0, length).join("") + "…";
 }

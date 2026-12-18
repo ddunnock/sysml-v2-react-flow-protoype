@@ -2,10 +2,12 @@
 // Copyright (c) 2026 David Dunnock <dunnoda@gmail.com>
 /** Fit nested occurrences from the leaves up, then resolve their diagram coordinates. */
 
-import { layoutControl, type ControlLayout, type ControlSpec } from "./behavior.ts";
+import { type ControlLayout, type ControlSpec } from "./behavior.ts";
+import { containment, indexById } from "./containment.ts";
 import type { ElementView } from "./interaction.ts";
-import { layoutElement, layoutPackage, type Measure } from "./measure.ts";
-import type { ElementBoxLayout, PackageLayout, Size } from "./node-layout.ts";
+import { type Measure } from "./measure.ts";
+import { absoluteOrigin, createNodeSizer, measureNode, type Sizer } from "./node-geometry.ts";
+import type { ElementBoxLayout, PackageLayout } from "./node-layout.ts";
 import type { ElementBoxSpec, PackageSpec, Point } from "./notation.ts";
 import { nodeTextBounds } from "./routing.ts";
 import { geometry } from "./tokens.ts";
@@ -34,18 +36,6 @@ export type Placement = Readonly<{
 }>;
 type Branch = { node: HierarchyNode; children: Branch[]; layout: Layout; position: Point };
 
-function measureNode(node: HierarchyNode, measure: Measure, min?: Size): Layout {
-  if (node.type === "control") {
-    return layoutControl(node.data);
-  }
-  const bounds = min ? { minWidth: min.width, minHeight: min.height } : {};
-  if (node.type === "package") {
-    return layoutPackage({ ...node.data, ...bounds }, measure);
-  }
-  const spec = min ? { ...node.data, container: { ...node.data.container, ...bounds } } : node.data;
-  return layoutElement(spec, measure, node.data.view);
-}
-
 function isContainer(node: HierarchyNode): boolean {
   return node.type === "package"
     ? !!node.data.frame
@@ -57,48 +47,24 @@ function folded(node: HierarchyNode): boolean {
 
 /** Preserve sibling order and reject incomplete or cyclic trees before rendering. */
 function order(nodes: readonly HierarchyNode[], size: Sizer): Branch[] {
-  const lookup = new Map<string, Branch>();
-  for (const node of nodes) {
-    if (!node.id.trim() || lookup.has(node.id)) {
-      throw new Error("Expected a unique nonempty occurrence ID: " + node.id);
-    }
+  const { ordered } = containment(indexById(nodes, "occurrence"));
+  const branches = new Map<string, Branch>();
+  for (const node of ordered) {
     if (!Number.isFinite(node.position.x) || !Number.isFinite(node.position.y)) {
       throw new RangeError("Nonfinite position: " + node.id);
     }
-    lookup.set(node.id, {
-      node,
-      children: [],
-      position: node.position,
-      layout: size(node),
-    });
-  }
-  const queue: Branch[] = [];
-  for (const branch of lookup.values()) {
-    const { parentId } = branch.node;
-    if (parentId === undefined) {
-      queue.push(branch);
-      continue;
+    const branch: Branch = { node, children: [], layout: size(node), position: node.position };
+    if (node.parentId !== undefined) {
+      const parent = branches.get(node.parentId);
+      if (!parent || !isContainer(parent.node)) {
+        throw new Error("Expected a frame or container: " + node.parentId);
+      }
+      parent.children.push(branch);
     }
-    const parent = lookup.get(parentId);
-    if (!parent) {
-      throw new Error("Missing parent: " + parentId);
-    }
-    if (!isContainer(parent.node)) {
-      throw new Error("Expected a frame or container: " + parentId);
-    }
-    parent.children.push(branch);
+    branches.set(node.id, branch);
   }
-  for (const branch of queue) {
-    for (const child of branch.children) {
-      queue.push(child);
-    }
-  }
-  if (queue.length !== nodes.length) {
-    throw new Error("Containment cycle in diagram");
-  }
-  return queue;
+  return [...branches.values()];
 }
-
 function pivot(branch: Branch): Point {
   const [x, y] = branch.node.origin ?? [0, 0];
   return { x: x * branch.layout.width, y: y * branch.layout.height };
@@ -175,31 +141,10 @@ export function layoutHierarchy(
   return place(nodes, measure, (node, min) => measureNode(node, measure, min));
 }
 
-type Sizer = (node: HierarchyNode, min?: Size) => Layout;
 export type HierarchyLayout = (nodes: readonly HierarchyNode[]) => readonly Placement[];
-/** Cache immutable specs per measurement service. Two fitted sizes cover the header and final frame. */
+/** Reuse immutable node measurements within one diagram service. */
 export function createHierarchyLayout(measure: Measure): HierarchyLayout {
-  const cache = new WeakMap<
-    HierarchyNode["data"],
-    { type: HierarchyNode["type"]; base: Layout; fits: { min: Size; layout: Layout }[] }
-  >();
-  function size(node: HierarchyNode, min?: Size): Layout {
-    let item = cache.get(node.data);
-    if (!item || item.type !== node.type) {
-      item = { type: node.type, base: measureNode(node, measure), fits: [] };
-      cache.set(node.data, item);
-    }
-    if (!min) {
-      return item.base;
-    }
-    const prior = item.fits.find((f) => f.min.width === min.width && f.min.height === min.height);
-    if (prior) {
-      return prior.layout;
-    }
-    const result = measureNode(node, measure, min);
-    item.fits = [{ min, layout: result }, ...item.fits.slice(0, 1)];
-    return result;
-  }
+  const size = createNodeSizer(measure);
   return (nodes) => place(nodes, measure, size);
 }
 function place(
@@ -215,11 +160,11 @@ function place(
   for (const branch of tree) {
     const { node, position, layout } = branch;
     const parent = node.parentId ? placed.get(node.parentId) : undefined;
-    const offset = pivot(branch);
-    const absolute = {
-      x: (parent?.absolute.x ?? 0) + position.x - offset.x,
-      y: (parent?.absolute.y ?? 0) + position.y - offset.y,
-    };
+    const absolute = absoluteOrigin(
+      position === node.position ? node : { ...node, position },
+      layout,
+      parent?.absolute,
+    );
     const hidden =
       !!node.hidden ||
       !!parent?.hidden ||

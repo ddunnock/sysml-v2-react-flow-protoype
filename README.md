@@ -54,10 +54,37 @@ Select **SysML relationships** to see [12 binary relationships](test/visual/base
 Select a box or line to see the applicable section and any findings in the inspector.
 See [notation coverage](docs/notation-coverage.md) for the checked forms and limitations.
 
+Select **Corridors** to inspect [parallel signals around a controller](test/visual/baselines/shared-corridors.png).
+Set **Line spacing** to zero, then increase it to 18. Select **Move nodes** and drag the controller down.
+The upper wire straightens when the controller clears its path. Click **Undo** to restore the previous geometry.
+
 Select **Routing** to open the [line jump example](test/visual/baselines/routing.png).
 Drag **Power supply** across a vertical line. The jump changes to a gap around the text.
 Select **Move nodes** and drag the controller clear of the lower bus. The bus becomes straight.
 Select **Reset** to restore the example.
+
+## Author a diagram
+
+Select **Author**. To start with an empty canvas, select **Clear diagram** in an example without a linked model.
+Use **Undo** to restore the diagram.
+
+1. Enter a name in **Elements**. Drag **Part** onto the canvas or click **Part** to insert it.
+2. Select **Ports**. Enter a port name, select a side and direction, and click **Add port**.
+3. Add a second part with an input port.
+4. Select **Connect**. Drag from the output port to the input port. Green circles show valid targets. Red squares show invalid targets.
+5. For keyboard access, select **From** and **To**. Select **Create connector**.
+6. To [change an endpoint](test/visual/baselines/authoring.png), select the connector. Change an attachment and select **Reconnect**.
+
+To move a port, select it in **Ports**. Change the side or offset and select **Update port**.
+Disconnect the port before you remove it or change its direction or type.
+
+With focus on the canvas, use Ctrl+C, Ctrl+V or Ctrl+D to copy, paste or duplicate elements.
+Use Command on macOS. The clipboard stays in the current diagram.
+Delete removes the selection, its children and their incident connectors in one step.
+
+In **Model**, the source model controls its elements and relationships.
+New elements and connectors stay local to the diagram.
+If a revision removes an attachment that a local connector uses, change that connector before you apply the revision.
 
 ## Edit a diagram
 
@@ -211,7 +238,7 @@ It includes JavaScript, TypeScript declarations, CSS, the license and a [consume
 Install the archive from your application directory. Adjust the path to the archive as necessary.
 
 ```bash
-pnpm add ../sysml-v2-react-flow-prototype/dist/sysml-v2-react-flow-prototype-0.14.0.tgz
+pnpm add ../sysml-v2-react-flow-prototype/dist/sysml-v2-react-flow-prototype-0.18.0.tgz
 ```
 
 The host supplies the peer dependencies for each layer. Use one copy of React in the application.
@@ -236,7 +263,8 @@ Use the package name `sysml-v2-react-flow-prototype` with a suffix from this tab
 | `/synchronization` | `synchronizeModel`, `synchronizeDelta`, `SyncResult` and `SyncIssue` for review and layout recovery |
 | `/integration` | `projectModel`, `ModelSnapshot`, `ModelView`, `ModelElement`, `ModelRelationship` and occurrence types |
 | `/document` | `createDiagram`, `serializeDiagram`, `parseDiagram`, `DiagramDocument`, `DiagramSettings`, `DiagramNode`, `DiagramEdge` and `SuspendedLayout` |
-| `/arrange` | `arrangeDiagram` for horizontal and vertical layouts |
+| `/arrange` | `arrangeDiagram`, `arrangeWithProvider` and `nativeLayout` for sibling placement |
+| `/elk` | `createElkLayout` for a host-supplied ELK engine |
 | `/editing` | `resolveMove`, `snapPoint`, `insertBend`, `history`, `commit`, `undo` and `redo` |
 | `/flow/accessibility` | `createAccessibleGraph`, `useDiagramNavigation`, `AccessibleGraph` and `DiagramItem` |
 | `/flow/editor` | `useDiagramEditor`, `DiagramGraph` and `DiagramEditor` |
@@ -248,6 +276,7 @@ Use the package name `sysml-v2-react-flow-prototype` with a suffix from this tab
 | `/sysml` | `sysmlElement`, `checkElement`, `checkControl`, `checkRelationship`, `elementClauses` and `relationshipRules` |
 | `/model` | Element, package, port and connector specifications, `modelRef`, families and connector kinds |
 | `/layout`, `/layout/types` | `Measure`, `layoutElement`, `layoutPackage` and their measured records |
+| `/libavoid` | `createLibavoidProvider` for a host-supplied orthogonal router |
 | `/routing` | `layoutConnectors`, `createConnectorRouter`, `nodeTextBounds`, `projectLabel` and `RoutingOptions` |
 | `/flow/routing` | `layoutFlowConnectors`, `createFlowRouter` and `checkFlowRelationship` for controlled nodes and edges |
 | `/connectors` | `ConnectorInput`, `layoutConnector` and `ConnectorLayout` |
@@ -446,7 +475,16 @@ Pass the layout to `ConnectorSvg`. Use the same diagram coordinates for all poin
 | `obstacles` | Supply opaque node rectangles. The router reserves 10 units of clearance around each body. |
 | `textBounds` | Supply unpadded text rectangles. Use `nodeTextBounds(layout, origin, measure)` for port names and transparent frames. |
 | `textPadding` | Add space on each side of text. The default is 6 diagram units. |
+| `parallelSpacing` | Request space between parallel runs in diagram units. Zero disables separation. |
+| `pathProvider` | Supply automatic paths between the fixed approach points. See [Libavoid integration](docs/library.md#optional-libavoid-routing). |
 | `jumpRadius` | Set the radius of a horizontal jump. The default is 7 units. Use zero to disable jumps. |
+
+Manual bends take priority. The router then processes automatic connectors in input order.
+It tries to separate shared segments without moving the endpoints or entering a blocked area.
+Narrow channels and common endpoints can still cause overlap.
+
+The demo saves `settings.parallelSpacing` with the diagram. The range is 0 to 64 units.
+The default is zero except in **Corridors**. Publication uses the saved value unless you supply an override.
 
 The React Flow adapter accepts these options in `{ measure, routing: options }`.
 Horizontal lines jump over vertical lines at clear crossings. The vertical stroke breaks at the top of the arc.
@@ -576,6 +614,28 @@ The [demo](src/demo/App.tsx) adds the search and inspector shortcuts.
 For names and navigation order alone, call `createAccessibleGraph()` once per canvas.
 Pass each immutable graph to the returned function. The function preserves explicit labels and derives connector names from endpoints and ports.
 Keep the original graph for serialization.
+
+## Compare layout engines
+
+1. Open **States** or **Hierarchy**.
+2. Select **ELK Layered** in the **Layout engine** list.
+3. Select a direction. Clear **Keep manual bends** to let the router replace the visible waypoints.
+4. Click **Arrange**. Compare the bend counts and inspect the port labels.
+5. Click **Undo** to restore the previous positions and bends. Click **Redo** to restore the result.
+
+The native engine is the default. It clears visible manual bends when you click **Arrange**.
+ELK keeps the original waypoint coordinates by default. A bend can then be far from its new endpoints.
+The two engines use the same connector renderer. ELK can increase the bend count on a diagram with fixed port sides.
+
+The demo starts a local worker on request. Click **Cancel** to stop the worker.
+If a layout fails or the diagram changes, the editor discards the result.
+The offline preview includes the worker. The library archive contains only the adapter.
+
+Run `pnpm run benchmark:layout` to compare layout time and bend counts on five examples.
+The benchmark clears manual bends and measures placement, frame fitting and routing in Node.js.
+It reports the median of five runs after one warm-up run. It excludes browser rendering and worker startup.
+
+See [Layout providers](docs/library.md#layout-providers) for integration instructions.
 
 ## Editing API
 
@@ -735,6 +795,10 @@ The `/document` module works without React, React Flow or browser storage.
 Use the source graph before the editor calculates sizes and visibility.
 Call `parseDiagram` before you replace the current view.
 
+If a field is invalid, the error message includes its path, for example `nodes[2].data.ports[0].offset`.
+Array indices start at zero. If the read fails, keep the current document open.
+The example host ignores earlier file reads after you select another file or close the dialog.
+
 ```tsx
 import { parseDiagram, serializeDiagram } from "sysml-v2-react-flow-prototype/document";
 import type { DiagramEditor } from "sysml-v2-react-flow-prototype/flow/editor";
@@ -800,6 +864,28 @@ Each result gives the median time in milliseconds for five runs after one warmup
 The test measures fresh layout and routing, a ten-unit move and a selection update.
 It uses fixed text widths and regular horizontal connections. It excludes browser rendering and interaction latency.
 Use the same machine and runtime to compare results.
+
+### Compare interactive routers
+
+Run `pnpm run benchmark:routing` for 3, 30 and 120 fixed connections.
+Each group of three wires passes one obstacle. The test moves the first obstacle by four units and back.
+It reports 30 updates after the initial layout and one warmup.
+Times include route validation and SVG path calculations. They exclude WebAssembly startup and browser rendering.
+
+The following results are from one local run with 120 connections. The requested spacing was 12 units.
+The last column sums the length of exact overlaps for each pair of connectors in the initial layout.
+
+| Router | Median update (ms) | 95th percentile (ms) | Shared length (units) |
+| --- | ---: | ---: | ---: |
+| Native | 1.46 | 3.15 | 70,720 |
+| Native with spacing | 5.80 | 11.08 | 0 |
+| Libavoid | 25.09 | 33.54 | 14,560 |
+| Libavoid with native spacing | 23.15 | 32.21 | 0 |
+
+The native router with spacing separated all tracks on this fixture.
+Libavoid separated the long runs but retained common approaches. The additional spacing pass removed those overlaps.
+The demo uses native routing. Test the optional adapter on representative diagrams before you select an engine.
+These results do not predict latency for a different topology or machine.
 
 ## Verification
 

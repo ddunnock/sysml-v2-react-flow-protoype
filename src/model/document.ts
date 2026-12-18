@@ -40,6 +40,7 @@ export type DiagramSettings = Readonly<{
   mode: "light" | "dark";
   grid: number;
   model?: Readonly<{ id: string; revision: string; suspended?: SuspendedLayout }>;
+  parallelSpacing?: number;
   direction?: "right" | "down";
   viewport?: Point & Readonly<{ zoom: number }>;
 }>;
@@ -75,6 +76,7 @@ const settings = fields(
   },
   {
     model: fields({ id, revision: id }, { suspended: suspendedLayout }),
+    parallelSpacing: numberIn(0, 64),
     direction: choice(["right", "down"]),
     viewport: fields({ x: numberIn(), y: numberIn(), zoom: numberIn(Number.MIN_VALUE) }, {}),
   },

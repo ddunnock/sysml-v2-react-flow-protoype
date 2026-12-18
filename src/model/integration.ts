@@ -2,8 +2,8 @@
 // Copyright (c) 2026 David Dunnock <dunnoda@gmail.com>
 /** Project resolved model records and explicit view membership into a portable diagram. */
 import { handleId, type Attachment } from "./anchors.ts";
-import {containment,indexById as index} from "./containment.ts";
 import type { ControlKind } from "./behavior.ts";
+import { containment, indexById as index } from "./containment.ts";
 import {
   createDiagram,
   type DiagramDocument,
@@ -255,14 +255,19 @@ function edgeFor(
 type PriorNode = DiagramNode | SuspendedLayout["nodes"][number];
 type PriorEdge = DiagramEdge | SuspendedLayout["edges"][number];
 /** Only reuse geometry in the same chain of containing occurrences. */
-function retained(nodes: ReadonlyMap<string,DiagramNode>, previous: DiagramDocument): Map<string, PriorNode> {
+function retained(
+  nodes: ReadonlyMap<string, DiagramNode>,
+  previous: DiagramDocument,
+): Map<string, PriorNode> {
   const old = index(
     [...previous.nodes, ...(previous.settings.model?.suspended?.nodes ?? [])],
     "previous occurrence",
   );
   const result = new Map<string, PriorNode>();
   for (const node of containment(nodes).ordered) {
-    if(node.parentId!==undefined && !result.has(node.parentId)){continue;}
+    if (node.parentId !== undefined && !result.has(node.parentId)) {
+      continue;
+    }
     const before = old.get(node.id);
     if (
       before &&

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 David Dunnock <dunnoda@gmail.com>
 /** Orthogonal shortest paths on obstacle boundaries, with a cost for each bend. */
 
-import { clip, type Bounds } from "./clearance.ts";
+import { clip, expand, type Bounds } from "./clearance.ts";
 import type { Point } from "./notation.ts";
 import { envelope } from "./spatial.ts";
 type Axis = "x" | "y";
@@ -95,7 +95,32 @@ export function detour(
   if (!blockedRoute) {
     return points;
   }
+  if (index?.nearby) {
+    // A shortest path on a subset is still optimal if it clears every omitted box.
+    const area = expand(envelope(start, end), 96);
+    const local = index.nearby(area);
+    const path = solve(local, start, end);
+    if (
+      path &&
+      path.every(
+        (p) =>
+          p.x >= area.x &&
+          p.x <= area.x + area.width &&
+          p.y >= area.y &&
+          p.y <= area.y + area.height,
+      )
+    ) {
+      return path;
+    }
+    if (local.length === boxes.length) {
+      index.onDetour?.();
+      return path;
+    }
+  }
   index?.onDetour?.();
+  return solve(boxes, start, end);
+}
+function solve(boxes: readonly Bounds[], start: Point, end: Point): Point[] | undefined {
   return search(
     {
       x: coordinates([start.x, end.x, ...boxes.flatMap((b) => [b.x, b.x + b.width])]),

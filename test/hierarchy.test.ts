@@ -130,3 +130,25 @@ test("external wires avoid an unrelated container but internal wires use its bod
   }
   expect(paths.get("input")?.points).toHaveLength(2);
 });
+
+test("layout and routing reject a finite position with an overflowing right edge", () => {
+  const huge = {
+    ...parent,
+    position: { x: Number.MAX_VALUE, y: 0 },
+    data: { ...parent.data, container: { minWidth: Number.MAX_VALUE } },
+  };
+  expect(() => layoutHierarchy([huge], measure)).toThrow(/Invalid geometry for occurrence: p/);
+  expect(() => layoutFlowConnectors([huge], [], { measure })).toThrow(
+    /Invalid geometry for occurrence: p/,
+  );
+});
+
+test("routing resolves unordered parents and excludes descendants of hidden frames", () => {
+  const fixture = hierarchyFixture();
+  const { nodes, edges } = layoutFlowHierarchy(fixture.nodes, fixture.edges, measure);
+  const paths = layoutFlowConnectors(nodes, edges, { measure });
+  expect(layoutFlowConnectors(nodes.toReversed(), edges, { measure })).toEqual(paths);
+  const hidden = nodes.map((n) => (n.parentId === undefined ? { ...n, hidden: true } : n));
+  expect(layoutFlowConnectors(hidden, edges, { measure }).size).toBe(0);
+  expect(() => layoutFlowConnectors([child], [], { measure })).toThrow(/Missing parent/);
+});

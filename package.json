@@ -1,6 +1,6 @@
 {
   "name": "sysml-v2-react-flow-prototype",
-  "version": "0.14.0",
+  "version": "0.18.0",
   "private": true,
   "description": "SysML v2 diagram layout, standalone SVG rendering and React Flow components",
   "license": "MIT",
@@ -18,9 +18,12 @@
     "./browser/export": "./src/browser/export.ts",
     "./document": "./src/model/document.ts",
     "./editing": "./src/model/editing.ts",
+    "./libavoid": "./src/model/libavoid.ts",
+    "./elk": "./src/model/elk.ts",
     "./arrange": "./src/model/arrange.ts",
     "./flow/accessibility": "./src/notation/accessibility.ts",
     "./flow/editor": "./src/notation/editor.ts",
+    "./flow/authoring": "./src/notation/authoring.ts",
     "./flow/edit-overlay": "./src/notation/EditOverlay.tsx",
     "./hierarchy": "./src/model/hierarchy.ts",
     "./flow/hierarchy": "./src/notation/hierarchy.ts",
@@ -52,6 +55,8 @@
   "scripts": {
     "release:prepare": "bash scripts/gate.sh && node scripts/standalone-preview.mjs && pnpm run example && node tools/release.ts",
     "release:verify": "node tools/release.ts --verify",
+    "benchmark:routing": "node tools/benchmark-routing.ts",
+    "benchmark:layout": "node tools/benchmark-layout.ts",
     "benchmark": "node tools/benchmark.ts",
     "build:library": "node tools/build-library.ts",
     "dev": "vp dev",
@@ -71,6 +76,7 @@
   },
   "dependencies": {
     "@xyflow/react": "12.10.2",
+    "elkjs": "0.12.2",
     "react": "19.2.0",
     "react-dom": "19.2.0"
   },
@@ -84,6 +90,7 @@
     "@types/react": "19.2.2",
     "@types/react-dom": "19.2.2",
     "happy-dom": "20.8.3",
+    "libavoid-js": "0.5.0",
     "typescript": "7.0.2",
     "vite-plus": "1.7.0"
   },

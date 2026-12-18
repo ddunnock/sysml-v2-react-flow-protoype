@@ -582,3 +582,75 @@ export function sysmlFixture(): Fixture {
   }
   return { nodes, edges };
 }
+
+/** Pairs of signals share the upper and lower clearance boundaries of a fixed controller. */
+export function corridorFixture(measure: Measure): Fixture {
+  const nodes: NotationNode[] = [],
+    edges: ConnectorEdge[] = [];
+  function place(id: string, center: Point, data: ElementBoxSpec): void {
+    const { width, height } = layoutElement(data, measure);
+    nodes.push(element({ id, x: center.x - width / 2, y: center.y - height / 2, data }));
+  }
+  for (const [id, y, source, target] of [
+    ["speed", 255, "encoder", "drive"],
+    ["temp", 155, "thermistor", "cooler"],
+    ["voltage", 355, "meter", "charger"],
+    ["load", 455, "loadCell", "brake"],
+  ] as const) {
+    const inset = id === "speed" || id === "voltage" ? 76 : 0;
+    place(
+      source,
+      { x: 100 + inset, y },
+      {
+        name: source,
+        keyword: "part",
+        ports: [{ id: "out", side: "E", name: id, direction: "out" }],
+      },
+    );
+    place(
+      target,
+      { x: 900 - inset, y },
+      {
+        name: target,
+        keyword: "part",
+        ports: [{ id: "in", side: "W", name: id, direction: "in" }],
+      },
+    );
+    edges.push(
+      relationship({
+        id,
+        source,
+        target,
+        kind: "connect",
+        from: { port: "out" },
+        to: { port: "in" },
+      }),
+    );
+  }
+  place(
+    "processor",
+    { x: 550, y: 305 },
+    {
+      keyword: "part",
+      name: "controller : Controller",
+      container: { minWidth: 255, minHeight: 410 },
+      compartments: [
+        { title: "attributes", items: ["cycleTime = ms(10)", "sampleRate = Hz(100)"] },
+      ],
+    },
+  );
+  place("clock", { x: 305, y: -22 }, { keyword: "part", name: "clock : Timer" });
+  place("logger", { x: 305, y: 632 }, { keyword: "part", name: "logger : Recorder" });
+  edges.push(
+    relationship({
+      id: "clock-wire",
+      source: "clock",
+      target: "logger",
+      kind: "connect",
+      from: { side: "S" },
+      to: { side: "N" },
+      label: "Time base",
+    }),
+  );
+  return { nodes, edges };
+}

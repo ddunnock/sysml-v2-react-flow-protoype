@@ -2,6 +2,7 @@
 // Copyright (c) 2026 David Dunnock <dunnoda@gmail.com>
 /** Host services scoped to one React Flow canvas. */
 
+import type { Connection } from "@xyflow/react";
 import { createContext, useContext } from "react";
 
 import type { ConnectorLayout } from "#/model/connector-layout.ts";
@@ -13,6 +14,7 @@ export type DiagramServices = Readonly<{
   measure: Measure;
   /** Reduce detail for unselected items while retaining their measured geometry. */
   overview?: boolean;
+  connectionIssue?: (connection: Connection) => string | undefined;
   onNavigate?: Navigate;
   connectors?: ReadonlyMap<string, ConnectorLayout>;
   onLabelMove?: (request: Readonly<{ id: string; labelAt: number }>) => void;

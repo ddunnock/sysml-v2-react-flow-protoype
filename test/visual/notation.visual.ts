@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Locator } from "@playwright/test";
 
 async function openFixture(page: Page, name: "canvas" | "gallery" | "host"): Promise<void> {
   await page.route(/^https?:/, (route) => route.abort());
@@ -258,11 +258,11 @@ test("SysML relationships show fixed captions and inspectable production numbers
   await expect(label).not.toHaveAttribute("x", x ?? "");
 });
 
-test("all nine example tabs fit narrow screens", async ({ page }) => {
+test("all ten example tabs fit narrow screens", async ({ page }) => {
   await openFixture(page, "canvas");
   await page.getByRole("button", { name: "SysML relationships", exact: true }).click();
   const tabs = page.getByRole("navigation", { name: "Example diagrams" }).getByRole("button");
-  await expect(tabs).toHaveCount(9);
+  await expect(tabs).toHaveCount(10);
   for (const width of [320, 390, 900]) {
     await page.setViewportSize({ width, height: 844 });
     for (const tab of await tabs.all()) {
@@ -995,4 +995,216 @@ test("Installed starter runs without aliases and shares one React Flow provider"
   await feed.press("ArrowRight");
   await expect(feed).toHaveAttribute("aria-valuenow", String(initial + 2));
   expect(errors).toEqual([]);
+});
+
+test("a late import error cannot replace the result of a newer file selection", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    File.prototype.text = async function (this: File): Promise<string> {
+      if (this.name === "slow.json") {
+        await new Promise<void>((resolveRead) =>
+          window.addEventListener("release-read", () => resolveRead(), { once: true }),
+        );
+        throw new Error("Stale read");
+      }
+      return new Response(this).text();
+    };
+  });
+  await openFixture(page, "canvas");
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const input = page.getByLabel("Import JSON");
+  await input.setInputFiles({
+    name: "slow.json",
+    mimeType: "application/json",
+    buffer: Buffer.from("{}"),
+  });
+  await expect(dialog).toContainText("Reading diagram");
+  await input.setInputFiles(resolve("example.sysml-diagram.json"));
+  await expect(dialog).toContainText("Propulsion motor and its definition");
+  await page.evaluate(() => window.dispatchEvent(new Event("release-read")));
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog.locator("output")).toBeEmpty();
+});
+
+test("the browser save remains usable if the startup preference fails", async ({ page }) => {
+  await page.addInitScript(() => {
+    const write = localStorage.setItem.bind(localStorage);
+    Storage.prototype.setItem = function (this: Storage, key: string, value: string): void {
+      if (key === "sysml-prototype.diagram.last") {
+        throw new Error("Quota exceeded");
+      }
+      write(key, value);
+    };
+  });
+  await openFixture(page, "canvas");
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Save in browser" }).click();
+  await expect(dialog).toContainText("Reopen this example");
+  await dialog.getByRole("button", { name: "Open saved" }).click();
+  await expect(dialog.getByRole("button", { name: "Open diagram" })).toBeVisible();
+});
+
+test("ELK arranges nested frames offline and preserves reversible geometry", async ({ page }) => {
+  await openFixture(page, "canvas");
+  const button = (name: string): Locator => page.getByRole("button", { name, exact: true });
+  await button("Hierarchy").click();
+  const node = page.locator('[data-id="session"]');
+  const transform = (): Promise<string> => node.evaluate((el) => el.style.transform);
+  const before = await transform();
+  await page.getByLabel("Layout engine").selectOption("elk");
+  await page.getByLabel("Layout direction").selectOption("down");
+  await button("Arrange").click();
+  await expect(page.locator(".layout-status")).toContainText("Bends before");
+  const arranged = await transform();
+  expect(arranged).not.toBe(before);
+  await expect(page.locator(".sysml-edge")).toHaveCount(9);
+  await page.mouse.move(0, 0);
+  await expect(page.locator('[data-id="vehicle"]')).toBeInViewport({ ratio: 0.999 });
+  await expect(page.getByRole("main")).toHaveScreenshot("elk-hierarchy.png");
+  await button("Undo").click();
+  await expect.poll(transform).toBe(before);
+  await button("Redo").click();
+  await expect.poll(transform).toBe(arranged);
+});
+test("ELK worker failure leaves Native available and preserves history", async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "Worker", {
+      value: undefined,
+    }),
+  );
+  await openFixture(page, "canvas");
+  await page.getByLabel("Layout engine").selectOption("elk");
+  const arrange = page.getByRole("button", { name: "Arrange", exact: true });
+  await arrange.click();
+  await expect(page.locator(".layout-status")).toContainText("Try Native");
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  await expect(undo).toBeDisabled();
+  await page.getByLabel("Layout engine").selectOption("native");
+  await arrange.click();
+  await expect(undo).toBeEnabled();
+});
+
+test("Cancel stops a pending ELK worker without an undo entry", async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "Worker", {
+      value: class extends EventTarget {
+        postMessage(): void {}
+        terminate(): void {
+          document.body.dataset["terminated"] = "yes";
+        }
+      },
+    }),
+  );
+  await openFixture(page, "canvas");
+  await page.getByLabel("Layout engine").selectOption("elk");
+  await page.getByRole("button", { name: "Arrange", exact: true }).click();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.locator(".layout-status")).toContainText("Arrangement cancelled");
+  await expect(page.locator("body")).toHaveAttribute("data-terminated", "yes");
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+});
+
+test("Shared corridors separate fixed wires, follow obstacle drags and restore spacing", async ({
+  page,
+}) => {
+  await openFixture(page, "canvas");
+  const button = (name: string): Locator => page.getByRole("button", { name, exact: true });
+  await button("Corridors").click();
+  const spacing = page.getByRole("slider", { name: "Line spacing" });
+  const path = page.locator('[data-id="temp"] .react-flow__edge-path');
+  await expect(path).toHaveAttribute("d", / A /);
+  const separated = await path.getAttribute("d");
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole("main")).toHaveScreenshot("shared-corridors.png");
+  await spacing.press("Home");
+  await expect(path).not.toHaveAttribute("d", separated ?? "");
+  await spacing.press("ArrowRight");
+  await expect(spacing).toHaveValue("1");
+  await expect(spacing).toHaveAttribute("aria-valuetext", "1 diagram unit");
+  await button("File").click();
+  await button("Save in browser").click();
+  await button("Close").click();
+  await page.reload();
+  await expect(spacing).toHaveValue("1");
+  await expect(spacing).toHaveAttribute("aria-valuetext", "1 diagram unit");
+  await button("Move nodes").click();
+  const before = await path.getAttribute("d");
+  const obstacle = await page.locator('[data-id="processor"]').boundingBox();
+  if (!obstacle) {
+    throw new Error("Missing controller");
+  }
+  const x = obstacle.x + obstacle.width / 2,
+    y = obstacle.y + 15;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 110, { steps: 8 });
+  await expect(path).not.toHaveAttribute("d", before ?? "");
+  await page.mouse.up();
+  await button("Undo").click();
+  await expect(path).toHaveAttribute("d", before ?? "");
+});
+
+test("Authoring creates ports and wires with pointer and keyboard controls", async ({ page }) => {
+  await openFixture(page, "canvas");
+  const button = (name: string): Locator => page.getByRole("button", { name, exact: true });
+  await button("Author").click();
+  await button("Clear diagram").click();
+  const stage = page.locator(".flow-stage");
+  const nodes = stage.locator(".react-flow__node");
+  await expect(nodes).toHaveCount(0);
+  for (const [name, x, direction, side] of [
+    ["Supply", 140, "out", "E"],
+    ["Load", 550, "in", "W"],
+  ] as const) {
+    await button("Elements").click();
+    await page.getByLabel("Element name").fill(name);
+    await button("Part").dragTo(stage, { targetPosition: { x, y: 210 } });
+    await button("Ports").click();
+    await page.getByLabel("Port name").fill(direction);
+    await page.getByRole("combobox", { name: "Side", exact: true }).selectOption(side);
+    await page.getByRole("combobox", { name: "Direction", exact: true }).selectOption(direction);
+    await button("Add port").click();
+  }
+  await expect(nodes).toHaveCount(2);
+  await button("Connect").click();
+  await page.getByLabel("Connector label", { exact: true }).fill("power");
+  const dots = stage.locator('.react-flow__handle[data-state][data-handleid^="port:"]');
+  await expect(dots).toHaveCount(2);
+  const start = await dots.first().boundingBox(),
+    end = await dots.last().boundingBox();
+  if (!start || !end) {
+    throw new Error("Missing port handles");
+  }
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(490, 385, { steps: 5 });
+  await expect(dots.last()).toHaveAttribute("data-state", "valid");
+  await expect(dots.first()).toHaveAttribute("data-state", "invalid");
+  await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(stage.locator(".react-flow__edge")).toHaveCount(1);
+  await page.getByRole("combobox", { name: "To", exact: true }).selectOption({ label: "Load · N" });
+  await button("Reconnect").click();
+  await expect(page.getByRole("main")).toHaveScreenshot("authoring.png");
+  await button("Delete").click();
+  await expect(stage.locator(".react-flow__edge")).toHaveCount(0);
+  await page
+    .getByRole("combobox", { name: "From", exact: true })
+    .selectOption({ label: "Supply · out" });
+  await page
+    .getByRole("combobox", { name: "To", exact: true })
+    .selectOption({ label: "Load · in" });
+  await button("Create connector").click();
+  await expect(stage.locator(".react-flow__edge")).toHaveCount(1);
+  await nodes.first().click();
+  await nodes.first().focus();
+  await page.keyboard.press("Control+d");
+  await expect(nodes).toHaveCount(3);
+  await page.keyboard.press("Control+z");
+  await expect(nodes).toHaveCount(2);
+  await page.keyboard.press("Control+y");
+  await expect(nodes).toHaveCount(3);
 });

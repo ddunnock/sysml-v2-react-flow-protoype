@@ -1,10 +1,12 @@
 # Runtime dependencies of the standalone renderer and its demo.
 [runtime]
+elkjs = "Optional layered layout worker for the demo and integration tests"
 "@xyflow/react" = "Canvas, handles, pan, zoom and selection for this prototype"
 react = "Declarative SVG rendering"
 react-dom = "Browser root and DOM events"
 
 [dev]
+libavoid-js = "Optional WebAssembly router evaluation and compatibility tests only"
 "@types/node" = "Configuration and test APIs only"
 "@types/react" = "React component and JSX types"
 "@types/react-dom" = "Browser root types"

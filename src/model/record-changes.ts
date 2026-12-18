@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 David Dunnock <dunnoda@gmail.com>
 /** Identity-based comparison of presentation and semantic records. */
-import {indexById} from "./containment.ts";
+import { indexById } from "./containment.ts";
 
 type RecordId = Readonly<{ id: string }>;
 export type ChangeSet = Readonly<{
@@ -11,7 +11,7 @@ export type ChangeSet = Readonly<{
 }>;
 
 export function keyed<T extends RecordId>(items: readonly T[]): Map<string, T> {
-  return indexById(items,"record");
+  return indexById(items, "record");
 }
 
 // Compare JSON data without treating object key order as a semantic change.

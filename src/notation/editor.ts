@@ -8,9 +8,10 @@ import {
   type EdgeChange,
   type NodeChange,
 } from "@xyflow/react";
-import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
-import { arrangeDiagram } from "#/model/arrange.ts";
+import { arrangeDiagram, arrangeWithProvider, type LayoutProvider } from "#/model/arrange.ts";
+import type { DiagramSettings } from "#/model/document.ts";
 import {
   commit,
   history,
@@ -25,6 +26,7 @@ import type { FoldRequest } from "#/model/interaction.ts";
 import type { Measure } from "#/model/measure.ts";
 import type { Point } from "#/model/notation.ts";
 
+import { applyAuthoring, type AuthoringCommand } from "./authoring.ts";
 import type { NotationNode, ConnectorEdge } from "./flow-types.ts";
 import { createFlowHierarchy } from "./hierarchy.ts";
 
@@ -39,6 +41,19 @@ type Options = Readonly<{
   gesture: number | undefined;
   threshold?: number;
 }>;
+export type LayoutRequest = Readonly<{
+  provider: LayoutProvider;
+  direction: "right" | "down";
+  preserveBends?: boolean;
+  signal?: AbortSignal;
+}>;
+export type AuthoringEditor = LayoutEditor &
+  Readonly<{ author: (command: AuthoringCommand, model?: DiagramSettings["model"]) => void }>;
+export type LayoutEditor = DiagramEditor &
+  Readonly<{
+    // False if the diagram changed or a newer request superseded this one.
+    arrangeWith: (request: LayoutRequest) => Promise<boolean>;
+  }>;
 export type DiagramEditor = Readonly<{
   graph: DiagramGraph;
   source: DiagramGraph;
@@ -131,12 +146,25 @@ function keyboard(event: KeyboardEvent, back: () => void, forward: () => void): 
 }
 
 /** Mount once per diagram. Attach events to a shared ancestor of the canvas and inspector. */
-export function useDiagramEditor(initial: DiagramGraph, measure: Measure, grid = 0): DiagramEditor {
+export function useDiagramEditor(
+  initial: DiagramGraph,
+  measure: Measure,
+  grid = 0,
+): AuthoringEditor {
   const [state, setState] = useState<State>(() => ({ log: history(initial), guides: [] }));
+  const dragGesture = useRef<number | undefined>(undefined);
   const serial = useRef(0),
     active = useRef<number | undefined>(undefined);
   const { log, guides } = state;
   const source = log.present;
+
+  const current = useRef<{ source: DiagramGraph; measure: Measure } | null>(null);
+  useLayoutEffect(() => {
+    current.current = { source, measure };
+    return () => {
+      current.current = null;
+    };
+  }, [source, measure]);
   const hierarchy = useMemo(() => createHierarchyLayout(measure), [measure]);
   const project = useMemo(() => createFlowHierarchy(hierarchy), [hierarchy]);
   const graph = useMemo(
@@ -165,16 +193,30 @@ export function useDiagramEditor(initial: DiagramGraph, measure: Measure, grid =
     graph,
     source,
     guides,
+    author(command, model) {
+      // React may batch several author commands before the next layout effect.
+      const base = current.current?.source ?? source;
+      const next = applyAuthoring(base, command, { measure, model });
+      if (next === base) {
+        return;
+      }
+      current.current = { source: next, measure };
+      setState((s) => (s.log.present === base ? { log: commit(s.log, next), guides: [] } : s));
+    },
     canUndo: !!log.past.length,
     canRedo: !!log.future.length,
     undo: back,
     redo: forward,
     events: {
       onPointerDownCapture() {
+        dragGesture.current = undefined;
         active.current = ++serial.current;
       },
       onPointerUpCapture: end,
-      onPointerCancelCapture: end,
+      onPointerCancelCapture() {
+        dragGesture.current = undefined;
+        end();
+      },
       onKeyDownCapture(event) {
         end();
         keyboard(event, back, forward);
@@ -190,8 +232,44 @@ export function useDiagramEditor(initial: DiagramGraph, measure: Measure, grid =
         edges: edges.map((e) => (visible.has(e.id) ? reroute(e) : e)),
       }));
     },
+    async arrangeWith({ provider, direction, preserveBends = true, signal }) {
+      if (current.current?.source !== source || current.current.measure !== measure) {
+        return false;
+      }
+      const request = { source, measure };
+      current.current = request;
+      if (signal?.aborted) {
+        return false;
+      }
+      const nodes = await arrangeWithProvider(source.nodes, source.edges, {
+        provider,
+        direction,
+        measure,
+      });
+      if (request !== current.current || signal?.aborted) {
+        return false;
+      }
+      const visible = new Set(graph.edges.filter((e) => !e.hidden).map((e) => e.id));
+      const edges = preserveBends
+        ? source.edges
+        : source.edges.map((e) => (visible.has(e.id) ? reroute(e) : e));
+      setState((s) =>
+        s.log.present === source ? { log: commit(s.log, { nodes, edges }), guides: [] } : s,
+      );
+      return true;
+    },
     onNodesChange(changes) {
-      const gesture = active.current;
+      // React Flow can deliver the final mouse position after pointerup. Keep its snap and history token.
+      if (changes.some((change) => change.type === "position" && change.dragging)) {
+        dragGesture.current = active.current;
+      }
+      const releasing = changes.some(
+        (change) => change.type === "position" && change.dragging === false,
+      );
+      const gesture = active.current ?? (releasing ? dragGesture.current : undefined);
+      if (releasing) {
+        dragGesture.current = undefined;
+      }
       // Alignment magnets can otherwise cancel an entire five-unit keyboard step.
       const options = {
         measure,

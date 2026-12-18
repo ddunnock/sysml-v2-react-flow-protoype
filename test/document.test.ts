@@ -95,3 +95,30 @@ test("reject invalid, ambiguous and incompatible documents", () => {
   expect(() => parseDiagram("{")).toThrow();
   expect(() => serializeDiagram(doc, { ...settings, grid: Infinity })).toThrow();
 });
+
+test("nested validation identifies the exact port in the document", () => {
+  const json = JSON.stringify({
+    format: "sysml-diagram",
+    version: 1,
+    settings,
+    nodes: [
+      {
+        type: "elementBox",
+        id: "pump",
+        position: { x: 0, y: 0 },
+        data: {
+          keyword: "part",
+          name: "pump",
+          ports: [
+            { id: "in", side: "W" },
+            { id: "out", side: "E", offset: 2 },
+          ],
+        },
+      },
+    ],
+    edges: [],
+  });
+  expect(() => parseDiagram(json)).toThrow(
+    "nodes[0].data.ports[1].offset — Number outside the permitted range",
+  );
+});

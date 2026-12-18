@@ -17,24 +17,40 @@ export function record(value: unknown): Record<string, unknown> {
   return Object.fromEntries(Object.entries(value));
 }
 
+class FieldError extends Error {
+  readonly path: string;
+  readonly reason: string;
+  constructor(path: string, reason: string, cause: unknown) {
+    super(path + " — " + reason, { cause });
+    this.path = path;
+    this.reason = reason;
+  }
+}
+function readAt<T>(read: Field<T>, value: unknown, key: string): T {
+  try {
+    return read(value);
+  } catch (error) {
+    if (error instanceof FieldError) {
+      const separator = error.path.startsWith("[") ? "" : ".";
+      throw new FieldError(key + separator + error.path, error.reason, error);
+    }
+    throw new FieldError(key, error instanceof Error ? error.message : "invalid field", error);
+  }
+}
+
 export function fields<R extends Schema, O extends Schema>(
   required: R,
   optional: O,
 ): Field<Values<R> & Partial<Values<O>>> {
+  const entries = Object.entries({ ...required, ...optional });
   return (value) => {
     const input = record(value);
     const result: Record<string, unknown> = {};
-    for (const [key, read] of Object.entries({ ...required, ...optional })) {
+    for (const [key, read] of entries) {
       if (input[key] === undefined && Object.hasOwn(optional, key)) {
         continue;
       }
-      try {
-        result[key] = read(input[key]);
-      } catch (error) {
-        throw new Error(key + " — " + (error instanceof Error ? error.message : "invalid field"), {
-          cause: error,
-        });
-      }
+      result[key] = readAt(read, input[key], key);
     }
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Each required and present optional field passed its decoder.
     return result as Values<R> & Partial<Values<O>>;
@@ -46,7 +62,7 @@ export function list<T>(read: Field<T>): Field<T[]> {
     if (!Array.isArray(value)) {
       throw new Error("Expected an array");
     }
-    return Array.from(value, (item: unknown) => read(item));
+    return Array.from(value, (item: unknown, index) => readAt(read, item, "[" + index + "]"));
   };
 }
 export function choice<const T extends string>(items: readonly T[]): Field<T> {
@@ -163,11 +179,11 @@ export function readNode(value: unknown): HierarchyNode & Omit<ReturnType<typeof
   const { type, data, ...base } = node(value);
   switch (type) {
     case "elementBox":
-      return { ...base, type, data: element(data) };
+      return { ...base, type, data: readAt(element, data, "data") };
     case "package":
-      return { ...base, type, data: folder(data) };
+      return { ...base, type, data: readAt(folder, data, "data") };
     case "control":
-      return { ...base, type, data: control(data) };
+      return { ...base, type, data: readAt(control, data, "data") };
     default:
       throw new Error("Unknown node type");
   }

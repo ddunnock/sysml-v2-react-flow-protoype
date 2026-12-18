@@ -108,3 +108,17 @@ test("folding recalculates the outer port face from the new bounds", () => {
   assert.equal(folded.ports[0]?.at.y, folded.height);
   assert.ok(folded.height < open.height);
 });
+
+test("truncate uses a bounded number of width checks for long Unicode labels", () => {
+  let calls = 0;
+  const label = truncate("😀".repeat(100000), {
+    width: 28,
+    font: "400 12px Arial",
+    measure: (text) => {
+      calls++;
+      return measure(text);
+    },
+  });
+  assert.equal(label, "😀😀😀…");
+  assert.ok(calls <= 20);
+});

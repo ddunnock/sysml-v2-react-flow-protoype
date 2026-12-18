@@ -21,7 +21,7 @@
   }
 }
 
-./arrange -> model/arrange.d.ts | ./model/arrange.js | arrangeDiagram
+./arrange -> model/arrange.d.ts | ./model/arrange.js | arrangeDiagram, arrangeWithProvider, nativeLayout
 ./attachments -> model/anchors.d.ts | ./model/anchors.js | anchor, handleId, layoutAttachments, layoutPort, normal, sides
 ./behavior -> model/behavior.d.ts | ./model/behavior.js | behaviorConnector, controlKinds, layoutControl, stateUsage
 ./browser -> browser/text-metrics.d.ts | ./browser/text-metrics.js | createBrowserMeasure
@@ -30,8 +30,10 @@
 ./delta -> model/delta.d.ts | ./model/delta.js | applyModelDelta, diffModel
 ./document -> model/document.d.ts | ./model/document.js | createDiagram, parseDiagram, serializeDiagram
 ./editing -> model/editing.d.ts | ./model/editing.js | commit, history, insertBend, redo, resolveMove, snapPoint, undo
+./elk -> model/elk.d.ts | ./model/elk.js | createElkLayout
 ./flow -> notation/registry.d.ts | ./notation/registry.js | edgeTypes, nodeTypes
 ./flow/accessibility -> notation/accessibility.d.ts | ./notation/accessibility.js | createAccessibleGraph, useDiagramNavigation
+./flow/authoring -> notation/authoring.d.ts | ./notation/authoring.js | applyAuthoring, copySelection, indexConnections
 ./flow/context -> notation/diagram-context.d.ts | ./notation/diagram-context.js | DiagramContext, useDiagram
 ./flow/edit-overlay -> notation/EditOverlay.d.ts | ./notation/EditOverlay.js | EditOverlay
 ./flow/editor -> notation/editor.d.ts | ./notation/editor.js | useDiagramEditor
@@ -44,6 +46,7 @@
 ./interactions -> model/interaction.d.ts | ./model/interaction.js | viewElementId
 ./layout -> model/measure.d.ts | ./model/measure.js | classify, itemText, layoutElement, layoutFold, layoutPackage, resolveBadges, truncate
 ./layout/types -> model/node-layout.d.ts | ./model/node-layout.js | —
+./libavoid -> model/libavoid.d.ts | ./model/libavoid.js | createLibavoidProvider
 ./model -> model/notation.d.ts | ./model/notation.js | connectorKinds, elementFamilies, modelRef
 ./publication -> model/publication.d.ts | ./model/publication.js | layoutPublication, planPages
 ./routing -> model/routing.d.ts | ./model/routing.js | createConnectorRouter, layoutConnectors, nodeTextBounds, projectLabel
@@ -125,12 +128,15 @@ export declare function layoutAttachments(specs: readonly PortSpec[] | undefined
 export declare function handleId(attachment: Attachment, type: "source" | "target"): string;
 
 // model/arrange.d.ts
-import { type HierarchyNode } from "./hierarchy.js";
+import { footprint, type HierarchyNode, type Placement } from "./hierarchy.js";
 import type { Measure } from "./measure.js";
+import type { Point } from "./notation.js";
 type Link = Readonly<{
     source: string;
     target: string;
     hidden?: boolean;
+    sourceHandle?: string | null;
+    targetHandle?: string | null;
 }>;
 export type Arrangement = Readonly<{
     measure: Measure;
@@ -138,8 +144,27 @@ export type Arrangement = Readonly<{
     layerGap?: number;
     siblingGap?: number;
 }>;
+export type LayoutItem = Readonly<{
+    node: HierarchyNode;
+    placed: Placement;
+    bounds: ReturnType<typeof footprint>;
+}>;
+
+export type LayoutGroup = Readonly<{
+    items: readonly LayoutItem[];
+    edges: readonly Link[];
+    direction: "right" | "down";
+    layerGap: number;
+    siblingGap: number;
+}>;
+export type LayoutProvider = (group: LayoutGroup) => ReadonlyMap<string, Point> | Promise<ReadonlyMap<string, Point>>;
+export declare function nativeLayout(options: LayoutGroup): ReadonlyMap<string, Point>;
 
 export declare function arrangeDiagram<T extends HierarchyNode>(nodes: readonly T[], edges: readonly Link[], options: Arrangement): T[];
+
+export declare function arrangeWithProvider<T extends HierarchyNode>(nodes: readonly T[], edges: readonly Link[], options: Arrangement & {
+    provider: LayoutProvider;
+}): Promise<T[]>;
 export {};
 
 // model/behavior.d.ts
@@ -220,6 +245,7 @@ export declare function freeSpans(span: Span, cuts: readonly Span[]): Span[];
 
 // model/connector-layout.d.ts
 import { type Bounds } from "./clearance.js";
+import type { Corridor } from "./corridors.js";
 import { type ConnectorRule, labelPlan } from "./geometry.js";
 import type { Face } from "./geometry.js";
 import type { Measure } from "./measure.js";
@@ -236,6 +262,8 @@ export type ConnectorInput = Readonly<{
 export type RouteSpace = Readonly<{
     obstacles: readonly Bounds[];
     reserved: readonly Bounds[];
+    proposal?: readonly Point[] | undefined;
+    lanes?: Corridor | undefined;
     onDetour?: () => void;
     nearbyObstacles?: (area: Bounds) => readonly Bounds[];
     nearbyReserved?: (area: Bounds) => readonly Bounds[];
@@ -261,6 +289,19 @@ export type ConnectorLayout = Readonly<{
 }>;
 
 export declare function layoutConnector(input: ConnectorInput, measure: Measure, space?: RouteSpace): ConnectorLayout;
+
+// model/corridors.d.ts
+import { type Bounds } from "./clearance.js";
+import type { Point } from "./notation.js";
+type Nearby = (area: Bounds) => readonly Bounds[];
+export type Corridor = Readonly<{
+    spacing: number;
+    nearby: Nearby;
+}>;
+export declare function clearPath(points: readonly Point[], nearby: Nearby): boolean;
+
+export declare function separate(points: readonly Point[], lanes: Corridor, valid: (path: readonly Point[]) => boolean): readonly Point[];
+export {};
 
 // model/delta.d.ts
 import type { ModelSnapshot, ModelElement, ModelRelationship } from "./integration.js";
@@ -319,6 +360,7 @@ export type DiagramSettings = Readonly<{
         revision: string;
         suspended?: SuspendedLayout;
     }>;
+    parallelSpacing?: number;
     direction?: "right" | "down";
     viewport?: Point & Readonly<{
         zoom: number;
@@ -406,8 +448,52 @@ export declare function resolveMove(nodes: readonly HierarchyNode[], move: Reado
 
 export declare function insertBend(layout: ConnectorLayout, segment?: number): Point[];
 
+// model/elk.d.ts
+import type { LayoutProvider } from "./arrange.js";
+type Options = Record<string, string>;
+type Port = {
+    id: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    layoutOptions: Options;
+};
+type Child = {
+    id: string;
+    width: number;
+    height: number;
+    ports: Port[];
+    layoutOptions: Options;
+};
+type Graph = {
+    id: string;
+    layoutOptions: Options;
+    children: Child[];
+    edges: {
+        id: string;
+        sources: string[];
+        targets: string[];
+    }[];
+};
+type Output = Readonly<{
+    children?: readonly {
+        id: string;
+        x?: number;
+        y?: number;
+    }[];
+}>;
+
+export type ElkEngine = {
+    layout: (graph: Graph) => Promise<Output>;
+};
+
+export declare function createElkLayout(engine: ElkEngine): LayoutProvider;
+export {};
+
 // model/geometry.d.ts
 import { type Bounds } from "./clearance.js";
+import { type Corridor } from "./corridors.js";
 import type { ConnectorKind, Point } from "./notation.js";
 type Glyph = "triangle" | "diamondFilled" | "diamondHollow" | "arrowFilled" | "arrowOpen" | "arrowBarbed" | "circlePlus" | "timeslice" | "none";
 type Adornment = "dots2" | "dots4" | "bar1" | null;
@@ -437,13 +523,16 @@ type RouteOptions = Faces & Readonly<{
     source: Point;
     target: Point;
     rule: ConnectorRule;
+    proposal?: readonly Point[] | undefined;
+    lanes?: Corridor | undefined;
     obstacles?: readonly Bounds[] | undefined;
     onDetour?: (() => void) | undefined;
     nearby?: ((area: Bounds) => readonly Bounds[]) | undefined;
     waypoints?: readonly Point[] | undefined;
 }>;
 
-export declare function route({ source, target, sFace, tFace, rule, waypoints, obstacles, nearby, onDetour, }: RouteOptions): Point[];
+export declare function route({ source, target, sFace, tFace, rule, waypoints, proposal, lanes, obstacles, nearby, onDetour, }: RouteOptions): Point[];
+export declare function runOuts({ source, target, sFace, tFace, rule, }: RouteOptions): readonly [Point, Point];
 
 export declare function pointAt(points: readonly Point[], d: number): Point;
 
@@ -625,6 +714,31 @@ export type FoldRequest = Readonly<{
 }>;
 
 export type Navigate = (ref: ModelRef) => void;
+
+// model/libavoid.d.ts
+import type { Bounds } from "./clearance.js";
+import type { Point } from "./notation.js";
+import type { PathProvider } from "./routing.js";
+type Wire = {
+    setSource(point: Point): void;
+    setDest(point: Point): void;
+    hasValidRoute(): boolean;
+    hasCrossingObstacles(): boolean;
+    displayRoute(): readonly Point[];
+    delete(): void;
+};
+type Shape = {
+    delete(): void;
+};
+export type AvoidRouter<S extends Shape> = {
+    addShape(box: Bounds): S;
+    moveShape(shape: S, box: Bounds): void;
+    addConnector(start: Point, end: Point): Wire;
+    processTransaction(): boolean;
+};
+
+export declare function createLibavoidProvider<S extends Shape>(router: AvoidRouter<S>): PathProvider;
+export {};
 
 // model/measure.d.ts
 import type { ElementView } from "./interaction.js";
@@ -908,6 +1022,9 @@ import type { Point } from "./notation.js";
 export declare function nodeTextBounds(layout: ElementBoxLayout | PackageLayout | ControlLayout, origin: Point, measure: Measure): readonly Bounds[];
 
 export type RoutingOptions = Readonly<{
+    router?: ConnectorRouter;
+    parallelSpacing?: number;
+    pathProvider?: PathProvider;
     obstacles?: readonly Bounds[];
     textBounds?: readonly Bounds[];
     textPadding?: number;
@@ -918,6 +1035,13 @@ export type RoutedInput = ConnectorInput & Readonly<{
     id: string;
     avoid?: readonly Bounds[];
 }>;
+
+export type PathRequest = Readonly<{
+    id: string;
+    start: Point;
+    end: Point;
+}>;
+export type PathProvider = (edges: readonly PathRequest[], obstacles: readonly Bounds[]) => ReadonlyMap<string, readonly Point[]>;
 
 export declare function projectLabel(points: readonly Point[], pointer: Point): number;
 export type ConnectorRouter = (inputs: readonly RoutedInput[], options?: RoutingOptions) => ReadonlyMap<string, ConnectorLayout>;
@@ -1126,7 +1250,59 @@ import { type Attachment } from "../model/anchors.js";
 
 export declare function handleId(attachment: Attachment, type: "source" | "target"): string;
 
+// notation/authoring.d.ts
+import type { Connection } from "@xyflow/react";
+import { type DiagramSettings } from "../model/document.js";
+import type { Measure } from "../model/measure.js";
+import type { ConnectorSpec, Point, PortSpec } from "../model/notation.js";
+import type { DiagramGraph } from "./editor.js";
+import type { NotationNode } from "./flow-types.js";
+export type Wire = Readonly<{
+    connection: Connection;
+    data: ConnectorSpec;
+    edgeId?: string;
+}>;
+export type AuthoringCommand = Readonly<{
+    type: "insert";
+    node: NotationNode;
+}> | Readonly<{
+    type: "wire";
+} & Wire> | Readonly<{
+    type: "port";
+    nodeId: string;
+    port: PortSpec;
+    remove?: boolean;
+}> | Readonly<{
+    type: "delete" | "clear";
+}> | Readonly<{
+    type: "paste";
+    fragment: DiagramGraph;
+    offset: Point;
+}>;
+export type ConnectionChoice = Readonly<{
+    node: string;
+    source: string;
+    target: string;
+    label: string;
+    direction?: PortSpec["direction"];
+    inside: boolean;
+}>;
+export type ConnectionIndex = Readonly<{
+    choices: readonly ConnectionChoice[];
+    issue: (wire: Wire) => string | undefined;
+}>;
+
+export declare function indexConnections(graph: DiagramGraph, measure: Measure): ConnectionIndex;
+
+export declare function copySelection(graph: DiagramGraph, measure: Measure): DiagramGraph;
+
+export declare function applyAuthoring(graph: DiagramGraph, command: AuthoringCommand, context: Readonly<{
+    measure: Measure;
+    model?: DiagramSettings["model"];
+}>): DiagramGraph;
+
 // notation/diagram-context.d.ts
+import type { Connection } from "@xyflow/react";
 import type { ConnectorLayout } from "../model/connector-layout.js";
 import type { Navigate, FoldRequest } from "../model/interaction.js";
 import type { Measure } from "../model/measure.js";
@@ -1135,6 +1311,7 @@ export type DiagramServices = Readonly<{
     measure: Measure;
     
     overview?: boolean;
+    connectionIssue?: (connection: Connection) => string | undefined;
     onNavigate?: Navigate;
     connectors?: ReadonlyMap<string, ConnectorLayout>;
     onLabelMove?: (request: Readonly<{
@@ -1147,6 +1324,7 @@ export declare const DiagramContext: import("react").Context<Readonly<{
     measure: Measure;
     
     overview?: boolean;
+    connectionIssue?: (connection: Connection) => string | undefined;
     onNavigate?: Navigate;
     connectors?: ReadonlyMap<string, ConnectorLayout>;
     onLabelMove?: (request: Readonly<{
@@ -1161,16 +1339,31 @@ export declare function useDiagram(): DiagramServices;
 // notation/editor.d.ts
 import { type EdgeChange, type NodeChange } from "@xyflow/react";
 import { type KeyboardEvent } from "react";
+import { type LayoutProvider } from "../model/arrange.js";
+import type { DiagramSettings } from "../model/document.js";
 import { type Guide } from "../model/editing.js";
 import type { FoldRequest } from "../model/interaction.js";
 import type { Measure } from "../model/measure.js";
 import type { Point } from "../model/notation.js";
+import { type AuthoringCommand } from "./authoring.js";
 import type { NotationNode, ConnectorEdge } from "./flow-types.js";
 export type DiagramGraph = Readonly<{
     nodes: NotationNode[];
     edges: ConnectorEdge[];
 }>;
 type NodeChanges = NodeChange<NotationNode>[];
+export type LayoutRequest = Readonly<{
+    provider: LayoutProvider;
+    direction: "right" | "down";
+    preserveBends?: boolean;
+    signal?: AbortSignal;
+}>;
+export type AuthoringEditor = LayoutEditor & Readonly<{
+    author: (command: AuthoringCommand, model?: DiagramSettings["model"]) => void;
+}>;
+export type LayoutEditor = DiagramEditor & Readonly<{
+    arrangeWith: (request: LayoutRequest) => Promise<boolean>;
+}>;
 export type DiagramEditor = Readonly<{
     graph: DiagramGraph;
     source: DiagramGraph;
@@ -1197,7 +1390,7 @@ export type DiagramEditor = Readonly<{
     }>;
 }>;
 
-export declare function useDiagramEditor(initial: DiagramGraph, measure: Measure, grid?: number): DiagramEditor;
+export declare function useDiagramEditor(initial: DiagramGraph, measure: Measure, grid?: number): AuthoringEditor;
 export {};
 
 // notation/flow-types.d.ts

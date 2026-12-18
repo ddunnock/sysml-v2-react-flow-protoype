@@ -6,7 +6,15 @@ import type { PortLayout } from "./anchors.ts";
 import type { ControlLayout } from "./behavior.ts";
 import { clip, expand, freeSpans, runs, type Bounds, type Run, type Span } from "./clearance.ts";
 import { layoutConnector, type ConnectorInput, type ConnectorLayout } from "./connector-layout.ts";
-import { pointAt, polylineLength, roundedPath, slicePolyline } from "./geometry.ts";
+import {
+  connectorRegistry,
+  normalizePoints,
+  runOuts,
+  pointAt,
+  polylineLength,
+  roundedPath,
+  slicePolyline,
+} from "./geometry.ts";
 import type { Measure } from "./measure.ts";
 import type { ElementBoxLayout, PackageLayout } from "./node-layout.ts";
 import type { Point } from "./notation.ts";
@@ -51,6 +59,10 @@ export function nodeTextBounds(
 
 /** Unpadded diagram-space rectangles. A zero jump radius disables bridges. */
 export type RoutingOptions = Readonly<{
+  // Override the scene router in both React Flow and publication.
+  router?: ConnectorRouter;
+  parallelSpacing?: number;
+  pathProvider?: PathProvider;
   obstacles?: readonly Bounds[];
   textBounds?: readonly Bounds[];
   textPadding?: number;
@@ -59,6 +71,37 @@ export type RoutingOptions = Readonly<{
 /** Local obstacles affect only this route. Other wires can use the same interior. */
 export type RoutedInput = ConnectorInput & Readonly<{ id: string; avoid?: readonly Bounds[] }>;
 
+/** Endpoints include marker run-outs. Obstacles already include the safety margin. */
+export type PathRequest = Readonly<{ id: string; start: Point; end: Point }>;
+export type PathProvider = (
+  edges: readonly PathRequest[],
+  obstacles: readonly Bounds[],
+) => ReadonlyMap<string, readonly Point[]>;
+function proposals(
+  inputs: readonly RoutedInput[],
+  boxes: readonly Bounds[],
+  provider?: PathProvider,
+): ReadonlyMap<string, readonly Point[]> {
+  if (!provider) {
+    return new Map();
+  }
+  const requests: PathRequest[] = [];
+  for (const input of inputs) {
+    const { data, source, target, sourcePosition: sFace, targetPosition: tFace } = input;
+    if (data?.waypoints?.length || input.avoid?.length) {
+      continue;
+    }
+    const rule =
+      data && Object.hasOwn(connectorRegistry, data.kind)
+        ? connectorRegistry[data.kind]
+        : connectorRegistry.connect;
+    const [start, end] = runOuts({ source, target, sFace, tFace, rule });
+    if (start.x !== end.x || start.y !== end.y) {
+      requests.push({ id: input.id, start, end });
+    }
+  }
+  return provider(requests, boxes);
+}
 type Stroke = {
   id: string;
   layout: ConnectorLayout;
@@ -209,15 +252,24 @@ function finish(stroke: Stroke): ConnectorLayout {
   return { ...stroke.layout, path: visible.map((span) => paintSpan(stroke, span)).join(" ") };
 }
 
-type Query = Readonly<{ area: Bounds; boxes: readonly Bounds[]; kind: "blocked" | "reserved" }>;
+type Query = Readonly<{
+  area: Bounds;
+  boxes: readonly Bounds[];
+  kind: "blocked" | "reserved" | "lanes";
+}>;
 type Entry = Readonly<{
   input: RoutedInput;
   layout: ConnectorLayout;
   queries: readonly Query[];
+  spacing: number;
+  proposal: readonly Point[] | undefined;
   padding: number;
 }>;
 type Scene = Readonly<{
   blocked: SpatialIndex<Bounds>;
+  lanes: SpatialIndex<Bounds>;
+  spacing: number;
+  proposals: ReadonlyMap<string, readonly Point[]>;
   reserved: SpatialIndex<Bounds>;
   obstacles: readonly Bounds[];
   padding: number;
@@ -238,10 +290,18 @@ function sameBoxes(a: readonly Bounds[], b: readonly Bounds[]): boolean {
     })
   );
 }
+function samePath(a: readonly Point[] | undefined, b: readonly Point[] | undefined): boolean {
+  return (
+    a === b ||
+    (!!a && !!b && a.length === b.length && a.every((p, i) => p.x === b[i]?.x && p.y === b[i].y))
+  );
+}
 function matches(entry: Entry, input: RoutedInput, scene: Scene): boolean {
   const a = entry.input;
   return (
     a.data === input.data &&
+    entry.spacing === scene.spacing &&
+    samePath(entry.proposal, scene.proposals.get(input.id)) &&
     entry.padding === scene.padding &&
     a.sourcePosition === input.sourcePosition &&
     a.targetPosition === input.targetPosition &&
@@ -269,10 +329,18 @@ function plan(input: RoutedInput, scene: Scene, cache: Cache | undefined): Conne
     if (cache) {
       queries.push({ area, kind, boxes });
     }
+    if (kind === "lanes") {
+      return boxes;
+    }
     const local = kind === "blocked" ? extra : avoid;
     return local.length ? [...boxes, ...local] : boxes;
   }
+  const proposal = scene.proposals.get(input.id);
   const layout = layoutConnector(input, scene.measure, {
+    proposal,
+    lanes: scene.spacing
+      ? { spacing: scene.spacing, nearby: (area) => query("lanes", area) }
+      : undefined,
     obstacles: extra.length ? [...scene.obstacles, ...extra] : scene.obstacles,
     reserved: [],
     padding: scene.padding,
@@ -282,9 +350,16 @@ function plan(input: RoutedInput, scene: Scene, cache: Cache | undefined): Conne
       state.searched = true;
     },
   });
-  // A shortest-path search uses the entire obstacle grid. Local queries cannot prove it unchanged.
+  // Only full-grid searches depend on obstacles outside the recorded spatial queries.
   if (cache && !state.searched) {
-    cache.next.set(input.id, { input, layout, padding: scene.padding, queries });
+    cache.next.set(input.id, {
+      input,
+      layout,
+      padding: scene.padding,
+      queries,
+      spacing: scene.spacing,
+      proposal,
+    });
   }
   return layout;
 }
@@ -326,14 +401,26 @@ function renderRoutes(
   for (const box of [...boxes, ...(options.obstacles ?? [])]) {
     reserved.add(box, box);
   }
+  const spacing = options.parallelSpacing ?? 0;
+  if (!Number.isFinite(spacing) || spacing < 0) {
+    throw new RangeError("Invalid parallel spacing");
+  }
   const strokes: Stroke[] = [];
-  const ids = new Set<string>();
+  validateIds(inputs);
+  const scene: Scene = {
+    blocked,
+    reserved,
+    obstacles,
+    measure,
+    padding,
+    spacing,
+    lanes: new SpatialIndex(),
+    proposals: proposals(inputs, obstacles, options.pathProvider),
+  };
+  reserveManual(scene, inputs);
   for (const input of inputs) {
-    if (ids.has(input.id)) {
-      throw new Error("Duplicate connector ID: " + input.id);
-    }
-    ids.add(input.id);
-    const layout = plan(input, { blocked, reserved, obstacles, measure, padding }, cache);
+    const layout = plan(input, scene, cache);
+    reserveAutomatic(scene, layout);
     const label = labelBounds(layout, padding);
     if (label) {
       reserved.add(label, label);
@@ -347,4 +434,38 @@ function renderRoutes(
   }
   crossings(strokes, Math.max(0, options.jumpRadius ?? 7), reserved);
   return new Map(strokes.map((stroke) => [stroke.id, finish(stroke)]));
+}
+
+function validateIds(inputs: readonly RoutedInput[]): void {
+  const ids = new Set<string>();
+  for (const input of inputs) {
+    if (ids.has(input.id)) {
+      throw new Error("Duplicate connector ID: " + input.id);
+    }
+    ids.add(input.id);
+  }
+}
+function reserveManual(scene: Scene, inputs: readonly RoutedInput[]): void {
+  if (!scene.spacing) {
+    return;
+  }
+  for (const input of inputs) {
+    const bends = input.data?.waypoints;
+    if (bends?.length) {
+      reserveLanes(scene, normalizePoints([input.source, ...bends, input.target]));
+    }
+  }
+}
+function reserveAutomatic(scene: Scene, layout: ConnectorLayout): void {
+  if (scene.spacing && !layout.data?.waypoints?.length) {
+    reserveLanes(scene, layout.vertices ?? []);
+  }
+}
+function reserveLanes(scene: Scene, points: readonly Point[]): void {
+  for (const run of runs(points)) {
+    const box = envelope(run.from, run.to);
+    if (!box.width || !box.height) {
+      scene.lanes.add(box, box);
+    }
+  }
 }

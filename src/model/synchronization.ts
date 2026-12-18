@@ -2,7 +2,7 @@
 // Copyright (c) 2026 David Dunnock <dunnoda@gmail.com>
 /** Prepare a reviewable revision without mutating the current editor or its source. */
 import { layoutControl } from "./behavior.ts";
-import {containment} from "./containment.ts";
+import { containment } from "./containment.ts";
 import { applyModelDelta, type ModelDelta } from "./delta.ts";
 import { createDiagram, type DiagramDocument, type SuspendedLayout } from "./document.ts";
 import {
@@ -90,14 +90,14 @@ function placements(
   return { ...n, ports };
 }
 function parentFirst(view: ModelView): ElementOccurrence[] {
-  const {ordered,children}=containment(keyed(view.nodes),"review");
-  return ordered.map(n=>n.container || !children.has(n.id)?n:{...n,container:true});
+  const { ordered, children } = containment(keyed(view.nodes), "review");
+  return ordered.map((n) => (n.container || !children.has(n.id) ? n : { ...n, container: true }));
 }
 function resolveNodes(
   ordered: readonly ElementOccurrence[],
   elements: Context["elements"],
   issues: SyncIssue[],
-): ReadonlyMap<string,ElementOccurrence> {
+): ReadonlyMap<string, ElementOccurrence> {
   const active = new Map<string, ElementOccurrence>();
   for (const n of ordered) {
     const element = elements.get(n.elementId);
@@ -118,13 +118,17 @@ function resolveNodes(
   }
   return active;
 }
-function resolveView(model: ModelSnapshot, view: ModelView, issues: SyncIssue[]): {resolved:ModelView;ordered:readonly ElementOccurrence[]} {
+function resolveView(
+  model: ModelSnapshot,
+  view: ModelView,
+  issues: SyncIssue[],
+): { resolved: ModelView; ordered: readonly ElementOccurrence[] } {
   const elements = keyed(model.elements),
     relationships = keyed(model.relationships);
-  const ordered=parentFirst(view);
-  const active=resolveNodes(ordered,elements,issues);
-  const nodes=view.nodes.flatMap(n=>active.get(n.id)??[]);
-  const context={elements,active};
+  const ordered = parentFirst(view);
+  const active = resolveNodes(ordered, elements, issues);
+  const nodes = view.nodes.flatMap((n) => active.get(n.id) ?? []);
+  const context = { elements, active };
   keyed(view.edges);
   const edges = view.edges.filter((e) => {
     const relation = relationships.get(e.relationshipId);
@@ -140,13 +144,16 @@ function resolveView(model: ModelSnapshot, view: ModelView, issues: SyncIssue[])
     issues.push({ kind: "edge", id: e.id, ...issue });
     return false;
   });
-  return {resolved:{...view,nodes,edges},ordered};
+  return { resolved: { ...view, nodes, edges }, ordered };
 }
 
 /** Keep only identity and geometry. Removed membership explicitly releases the stored layout. */
 function suspend(
   before: DiagramDocument,
-  {ordered,edges:members}:Readonly<{ordered:readonly ElementOccurrence[];edges:ModelView["edges"]}>,
+  {
+    ordered,
+    edges: members,
+  }: Readonly<{ ordered: readonly ElementOccurrence[]; edges: ModelView["edges"] }>,
   after: DiagramDocument,
 ): SuspendedLayout {
   const saved = before.settings.model?.suspended;
@@ -227,16 +234,27 @@ export function synchronizeModel(
   previous: DiagramDocument,
 ): SyncResult {
   const issues: SyncIssue[] = [];
-  const {resolved,ordered} = resolveView(model, view, issues);
+  const { resolved, ordered } = resolveView(model, view, issues);
   const projected = projectModel(model, resolved, previous);
-  const suspended = suspend(previous, {ordered,edges:view.edges}, projected);
-  const document =
+  const suspended = suspend(previous, { ordered, edges: view.edges }, projected);
+  const refreshed =
     suspended.nodes.length || suspended.edges.length
       ? createDiagram(projected, {
           ...projected.settings,
           model: { id: model.id, revision: model.revision, suspended },
         })
       : projected;
+  // A linked diagram can contain local annotations. Validate their endpoints again
+  // before offering the revision so a missing model port cannot silently drop a wire.
+  const document = previous.settings.model
+    ? createDiagram(
+        {
+          nodes: [...refreshed.nodes, ...previous.nodes.filter((n) => !n.data.ref)],
+          edges: [...refreshed.edges, ...previous.edges.filter((e) => !e.data?.ref)],
+        },
+        refreshed.settings,
+      )
+    : refreshed;
   const changes = report(previous, document);
   return {
     model,

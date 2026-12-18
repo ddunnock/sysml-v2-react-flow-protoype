@@ -18,6 +18,11 @@ html = html.replace(
 );
 if (/<script[^>]+src=|<link[^>]+rel="stylesheet"/i.test(html))
   throw new Error("Unexpected external entry in preview");
+// Hosted builds load the worker on demand. Embed the same bytes for file:// use.
+html = html.replace(
+  /\/assets\/elk-worker\.min-[\w-]+\.js/g,
+  (url) => "data:text/javascript;base64," + fs.readFileSync(locate(url)).toString("base64"),
+);
 const notices = ["LICENSE", "THIRD_PARTY_NOTICES.txt"]
   .filter((file) => fs.existsSync(file))
   .map((file) => fs.readFileSync(file, "utf8"))

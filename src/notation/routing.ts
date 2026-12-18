@@ -2,9 +2,10 @@
 // Copyright (c) 2026 David Dunnock <dunnoda@gmail.com>
 /** Convert controlled React Flow occurrences into a diagram-wide routing pass. */
 
-import { layoutControl } from "#/model/behavior.ts";
 import type { ConnectorLayout } from "#/model/connector-layout.ts";
-import { layoutElement, layoutPackage, type Measure } from "#/model/measure.ts";
+import { containment, indexById } from "#/model/containment.ts";
+import { type Measure } from "#/model/measure.ts";
+import { absoluteOrigin, createNodeSizer, measureNode } from "#/model/node-geometry.ts";
 import {
   layoutConnectors,
   createConnectorRouter,
@@ -18,38 +19,13 @@ import { handleId } from "./anchors.ts";
 import type { ConnectorEdge, NotationNode } from "./flow-types.ts";
 
 type Reader = (node: NotationNode) => Positioned["layout"];
-function read(node: NotationNode, measure: Measure): Positioned["layout"] {
-  return node.type === "package"
-    ? layoutPackage(node.data, measure)
-    : node.type === "control"
-      ? layoutControl(node.data)
-      : layoutElement(node.data, measure, node.data.view);
-}
-function cachedReader(measure: Measure): Reader {
-  const entries = new WeakMap<
-    NotationNode["data"],
-    { type: NotationNode["type"]; layout: Positioned["layout"] }
-  >();
-  return (node) => {
-    const last = entries.get(node.data);
-    if (last && last.type === node.type) {
-      return last.layout;
-    }
-    const layout = read(node, measure);
-    entries.set(node.data, { type: node.type, layout });
-    return layout;
-  };
-}
 function positionNode(
   node: NotationNode,
   parent: Positioned | undefined,
   reader: Reader,
 ): Positioned {
   const layout = reader(node);
-  const origin = {
-    x: node.position.x + (parent?.origin.x ?? 0) - (node.origin?.[0] ?? 0) * layout.width,
-    y: node.position.y + (parent?.origin.y ?? 0) - (node.origin?.[1] ?? 0) * layout.height,
-  };
+  const origin = absoluteOrigin(node, layout, parent?.origin);
   return { origin, layout, parent };
 }
 
@@ -88,7 +64,7 @@ export function createFlowRouter(measure: Measure, routing: RoutingOptions = {})
   const services = {
     measure,
     routing,
-    reader: cachedReader(measure),
+    reader: createNodeSizer(measure),
     route: createConnectorRouter(measure),
   };
   let last:
@@ -110,7 +86,7 @@ export function createFlowRouter(measure: Measure, routing: RoutingOptions = {})
     return result;
   };
 }
-/** Supply parents before children, as for React Flow. Reserve unrelated frames for their own children. */
+/** Resolve parent coordinates before their children. Reserve unrelated frames for their own children. */
 export function layoutFlowConnectors(
   nodes: readonly NotationNode[],
   edges: readonly ConnectorEdge[],
@@ -119,7 +95,7 @@ export function layoutFlowConnectors(
   return compute(nodes, edges, {
     measure: services.measure,
     routing: services.routing ?? {},
-    reader: (n) => read(n, services.measure),
+    reader: (n) => measureNode(n, services.measure),
     route: (inputs, options) => layoutConnectors(inputs, services.measure, options),
   });
 }
@@ -139,13 +115,19 @@ function compute(
   }>,
 ): Routes {
   const positions = new Map<string, Positioned>();
-  for (const node of nodes) {
-    if (!node.hidden) {
-      positions.set(
-        node.id,
-        positionNode(node, node.parentId ? positions.get(node.parentId) : undefined, reader),
-      );
+  const { ordered } = containment(indexById(nodes, "occurrence"));
+  for (const node of ordered) {
+    if (node.hidden) {
+      continue;
     }
+    const parent = node.parentId === undefined ? undefined : positions.get(node.parentId);
+    if (
+      node.parentId !== undefined &&
+      (!parent || ("footer" in parent.layout && parent.layout.footer?.collapsed))
+    ) {
+      continue;
+    }
+    positions.set(node.id, positionNode(node, parent, reader));
   }
   return routeScene(positions, edges, { measure, routing, route });
 }

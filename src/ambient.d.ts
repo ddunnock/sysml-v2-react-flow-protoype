@@ -3,3 +3,7 @@
 /** Allows stylesheet side effects in the browser entry point. */
 
 declare module "*.css";
+declare module "*?url" {
+  const url: string;
+  export default url;
+}

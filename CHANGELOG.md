@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.18.0 — Diagram authoring and connection creation
+
+- Added a notation palette, port controls and connection feedback.
+- Added keyboard controls to create and reconnect relationships.
+- Added selection commands and undo support for structural edits.
+- Added the `/flow/authoring` API. Linked diagrams retain local additions during synchronization.
+
+## 0.17.0 — Interactive connector routing
+
+- Added adjustable spacing for parallel runs and a Corridors example.
+- Added local obstacle searches and cache checks for nearby tracks.
+- Added a path provider interface and an optional Libavoid adapter for host applications.
+- Added a benchmark for obstacle moves with fixed endpoints.
+- Fixed an extra undo step after a drag with alignment guides.
+- Version 1 documents can store the optional `parallelSpacing` setting.
+
+## 0.16.0 — Pluggable layout and ELK integration
+
+- Added native and asynchronous layout providers. The optional `/elk` adapter accepts a host engine.
+- Added a common router option for the canvas and publication.
+- Added ELK Layered to the demo with a local worker, cancellation and a bend count comparison.
+- Added controls to retain manual bends. Undo and redo apply to the complete arrangement.
+- The native layout remains the default. The document format did not change.
+
+## 0.15.0 — Architecture consolidation and production hardening
+
+- Layout, routing and model synchronization use the same parent ordering rules.
+- Layout and routing share node measurements and reject coordinates that cause overflow.
+- Diagram errors identify invalid fields by name and array index.
+- The layout engine measures long labels fewer times.
+- The file dialog ignores obsolete reads and reports partial browser saves.
+- The public API and diagram format remain unchanged.
+
 ## 0.14.0 — Library packaging and production readiness
 
 - Added the consumer guide to the private ESM package.

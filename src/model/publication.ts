@@ -59,6 +59,9 @@ function artworkBounds(layers: readonly Layer[], measure: Measure, margin: numbe
   return { x, y, width, height };
 }
 
+function sceneOptions(doc: DiagramDocument, routing: RoutingOptions): RoutingOptions {
+  return { parallelSpacing: doc.settings.parallelSpacing ?? 0, ...routing };
+}
 /** Fit containers before routing. Ignore selection, canvas zoom and viewport culling. */
 export function layoutPublication(
   doc: DiagramDocument,
@@ -87,7 +90,7 @@ export function layoutPublication(
   }
   const routes = routeScene(positions, doc.edges, {
     measure,
-    routing,
+    routing: sceneOptions(doc, routing),
     route: (inputs, space) => layoutConnectors(inputs, measure, space),
   });
   for (const source of doc.edges) {
