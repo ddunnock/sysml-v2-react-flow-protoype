@@ -1,0 +1,18 @@
+# Runtime dependencies of the standalone renderer and its demo.
+[runtime]
+"@xyflow/react" = "Canvas, handles, pan, zoom and selection for this prototype"
+react = "Declarative SVG rendering"
+react-dom = "Browser root and DOM events"
+
+[dev]
+"@types/node" = "Configuration and test APIs only"
+"@types/react" = "React component and JSX types"
+"@types/react-dom" = "Browser root types"
+typescript = "Compiler authority for both TypeScript configurations"
+vite-plus = "Development server, build, formatting, lint and Vitest"
+"@testing-library/dom" = "Accessible DOM queries and React Testing Library peer"
+"@testing-library/react" = "Component interaction tests"
+happy-dom = "Isolated DOM for component tests"
+"@playwright/test" = "Chromium visual regression tests, baseline comparison and image diffs"
+"@fontsource/arimo" = "Pinned Arial-compatible test fonts for canvas and SVG measurements"
+"@fontsource/noto-sans-symbols-2" = "Pinned verification and diagnostic symbols in visual fixtures"

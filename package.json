@@ -1,0 +1,98 @@
+{
+  "name": "sysml-v2-react-flow-prototype",
+  "version": "0.14.0",
+  "private": true,
+  "description": "SysML v2 diagram layout, standalone SVG rendering and React Flow components",
+  "license": "MIT",
+  "type": "module",
+  "imports": {
+    "#project": "./package.json",
+    "#/*": "./src/*"
+  },
+  "exports": {
+    "./delta": "./src/model/delta.ts",
+    "./synchronization": "./src/model/synchronization.ts",
+    "./integration": "./src/model/integration.ts",
+    "./publication": "./src/model/publication.ts",
+    "./svg/diagram": "./src/svg/DiagramSvg.tsx",
+    "./browser/export": "./src/browser/export.ts",
+    "./document": "./src/model/document.ts",
+    "./editing": "./src/model/editing.ts",
+    "./arrange": "./src/model/arrange.ts",
+    "./flow/accessibility": "./src/notation/accessibility.ts",
+    "./flow/editor": "./src/notation/editor.ts",
+    "./flow/edit-overlay": "./src/notation/EditOverlay.tsx",
+    "./hierarchy": "./src/model/hierarchy.ts",
+    "./flow/hierarchy": "./src/notation/hierarchy.ts",
+    "./behavior": "./src/model/behavior.ts",
+    "./svg/control": "./src/svg/ControlSvg.tsx",
+    "./sysml": "./src/model/sysml.ts",
+    "./model": "./src/model/notation.ts",
+    "./layout": "./src/model/measure.ts",
+    "./layout/types": "./src/model/node-layout.ts",
+    "./connectors": "./src/model/connector-layout.ts",
+    "./routing": "./src/model/routing.ts",
+    "./flow/routing": "./src/notation/routing.ts",
+    "./attachments": "./src/model/anchors.ts",
+    "./interactions": "./src/model/interaction.ts",
+    "./browser": "./src/browser/text-metrics.ts",
+    "./svg/element-box": "./src/svg/ElementBoxSvg.tsx",
+    "./svg/package": "./src/svg/PackageSvg.tsx",
+    "./svg/connector": "./src/svg/ConnectorSvg.tsx",
+    "./theme": "./src/svg/theme.ts",
+    "./styles.css": {
+      "types": "./src/svg/styles.d.ts",
+      "default": "./src/svg/notation.css"
+    },
+    "./flow": "./src/notation/registry.ts",
+    "./flow/context": "./src/notation/diagram-context.ts",
+    "./flow/types": "./src/notation/flow-types.ts",
+    "./flow/handles": "./src/notation/anchors.ts"
+  },
+  "scripts": {
+    "release:prepare": "bash scripts/gate.sh && node scripts/standalone-preview.mjs && pnpm run example && node tools/release.ts",
+    "release:verify": "node tools/release.ts --verify",
+    "benchmark": "node tools/benchmark.ts",
+    "build:library": "node tools/build-library.ts",
+    "dev": "vp dev",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.src.json --noEmit && tsc -p tsconfig.model.json --noEmit",
+    "check": "pnpm run typecheck && vp check && vp test run && vp build && pnpm run visual",
+    "build": "pnpm run typecheck && vp build && pnpm run build:library",
+    "test": "vp test run",
+    "preview": "pnpm run build && node scripts/standalone-preview.mjs",
+    "example": "vp build --ssr tools/render-example.tsx --outDir dist/example && node dist/example/render-example.js && vp fmt example.sysml-diagram.json",
+    "visual:build": "pnpm run api:check && node tools/verify-library.ts --visual",
+    "visual": "pnpm run visual:build && playwright test",
+    "visual:update": "pnpm run visual:build && playwright test --update-snapshots=all",
+    "visual:install": "playwright install chromium --only-shell",
+    "api:update": "pnpm run build:library && node tools/check-api.ts --update",
+    "api:check": "pnpm run build:library && node tools/check-api.ts",
+    "package:check": "pnpm run api:check && node tools/verify-library.ts"
+  },
+  "dependencies": {
+    "@xyflow/react": "12.10.2",
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
+  },
+  "devDependencies": {
+    "@fontsource/arimo": "5.2.8",
+    "@fontsource/noto-sans-symbols-2": "5.2.6",
+    "@playwright/test": "1.65.1",
+    "@testing-library/dom": "10.4.1",
+    "@testing-library/react": "16.3.0",
+    "@types/node": "26.6.0",
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "happy-dom": "20.8.3",
+    "typescript": "7.0.2",
+    "vite-plus": "1.7.0"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "^26.12.1",
+      "onFail": "error"
+    }
+  },
+  "packageManager": "pnpm@12.23.0"
+}

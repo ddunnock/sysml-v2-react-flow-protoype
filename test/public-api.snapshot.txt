@@ -1,0 +1,1372 @@
+{
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "peerDependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "@xyflow/react": "^12.10.2"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    },
+    "@xyflow/react": {
+      "optional": true
+    }
+  }
+}
+
+./arrange -> model/arrange.d.ts | ./model/arrange.js | arrangeDiagram
+./attachments -> model/anchors.d.ts | ./model/anchors.js | anchor, handleId, layoutAttachments, layoutPort, normal, sides
+./behavior -> model/behavior.d.ts | ./model/behavior.js | behaviorConnector, controlKinds, layoutControl, stateUsage
+./browser -> browser/text-metrics.d.ts | ./browser/text-metrics.js | createBrowserMeasure
+./browser/export -> browser/export.d.ts | ./browser/export.js | pngBlob, rasterSize, svgBlob
+./connectors -> model/connector-layout.d.ts | ./model/connector-layout.js | layoutConnector
+./delta -> model/delta.d.ts | ./model/delta.js | applyModelDelta, diffModel
+./document -> model/document.d.ts | ./model/document.js | createDiagram, parseDiagram, serializeDiagram
+./editing -> model/editing.d.ts | ./model/editing.js | commit, history, insertBend, redo, resolveMove, snapPoint, undo
+./flow -> notation/registry.d.ts | ./notation/registry.js | edgeTypes, nodeTypes
+./flow/accessibility -> notation/accessibility.d.ts | ./notation/accessibility.js | createAccessibleGraph, useDiagramNavigation
+./flow/context -> notation/diagram-context.d.ts | ./notation/diagram-context.js | DiagramContext, useDiagram
+./flow/edit-overlay -> notation/EditOverlay.d.ts | ./notation/EditOverlay.js | EditOverlay
+./flow/editor -> notation/editor.d.ts | ./notation/editor.js | useDiagramEditor
+./flow/handles -> notation/anchors.d.ts | ./notation/anchors.js | handleId
+./flow/hierarchy -> notation/hierarchy.d.ts | ./notation/hierarchy.js | createFlowHierarchy, layoutFlowHierarchy
+./flow/routing -> notation/routing.d.ts | ./notation/routing.js | checkFlowRelationship, createFlowRouter, layoutFlowConnectors
+./flow/types -> notation/flow-types.d.ts | ./notation/flow-types.js | —
+./hierarchy -> model/hierarchy.d.ts | ./model/hierarchy.js | bodyTop, createHierarchyLayout, footprint, layoutHierarchy
+./integration -> model/integration.d.ts | ./model/integration.js | projectModel
+./interactions -> model/interaction.d.ts | ./model/interaction.js | viewElementId
+./layout -> model/measure.d.ts | ./model/measure.js | classify, itemText, layoutElement, layoutFold, layoutPackage, resolveBadges, truncate
+./layout/types -> model/node-layout.d.ts | ./model/node-layout.js | —
+./model -> model/notation.d.ts | ./model/notation.js | connectorKinds, elementFamilies, modelRef
+./publication -> model/publication.d.ts | ./model/publication.js | layoutPublication, planPages
+./routing -> model/routing.d.ts | ./model/routing.js | createConnectorRouter, layoutConnectors, nodeTextBounds, projectLabel
+./styles.css -> styles.d.ts | ./styles.css | —
+./svg/connector -> svg/ConnectorSvg.d.ts | ./svg/ConnectorSvg.js | ConnectorSvg
+./svg/control -> svg/ControlSvg.d.ts | ./svg/ControlSvg.js | ControlSvg
+./svg/diagram -> svg/DiagramSvg.d.ts | ./svg/DiagramSvg.js | DiagramSvg
+./svg/element-box -> svg/ElementBoxSvg.d.ts | ./svg/ElementBoxSvg.js | ElementBoxSvg
+./svg/package -> svg/PackageSvg.d.ts | ./svg/PackageSvg.js | PackageSvg
+./synchronization -> model/synchronization.d.ts | ./model/synchronization.js | synchronizeDelta, synchronizeModel
+./sysml -> model/sysml.d.ts | ./model/sysml.js | checkControl, checkElement, checkRelationship, elementClauses, relationshipRules, sysmlElement
+./theme -> svg/theme.d.ts | ./svg/theme.js | colorRoles, notationTheme
+
+// browser/export.d.ts
+import type { Size } from "../model/node-layout.js";
+export declare function svgBlob(svg: SVGSVGElement): Blob;
+
+export declare function rasterSize(size: Size, scale?: number): Size;
+export declare function pngBlob(svg: SVGSVGElement, scale?: number): Promise<Blob>;
+
+// browser/text-metrics.d.ts
+import type { Measure } from "../model/measure.js";
+
+export declare function createBrowserMeasure(): Measure;
+
+// model/anchors.d.ts
+import type { Side, Point, PortSpec } from "./notation.js";
+export declare const normal: Readonly<Record<Side, Point>>;
+export declare const sides: readonly ["N", "E", "S", "W"];
+
+export declare function anchor(side: Side, { width: w, height: h, offset, outward, }: Readonly<{
+    width: number;
+    height: number;
+    offset?: number | undefined;
+    outward?: number;
+}>): Point;
+
+export type Attachment = Readonly<{
+    side: Side;
+    port?: never;
+    inside?: never;
+}> | Readonly<{
+    port: string;
+    side?: never;
+    inside?: true;
+}>;
+
+export type AnchorLayout = Readonly<{
+    attachment: Attachment;
+    side: Side;
+    at: Point;
+}>;
+
+export type PortLayout = Readonly<{
+    port: PortSpec;
+    at: Point;
+    angle: number;
+    label: string;
+    labelPosition: Point & Readonly<{
+        textAnchor: "middle" | "start" | "end";
+    }>;
+}>;
+
+export type Attachments = Readonly<{
+    ports: readonly PortLayout[];
+    anchors: readonly AnchorLayout[];
+}>;
+
+export declare function layoutPort(port: PortSpec, size: Readonly<{
+    width: number;
+    height: number;
+}>): PortLayout;
+
+export declare function layoutAttachments(specs: readonly PortSpec[] | undefined, size: Readonly<{
+    width: number;
+    height: number;
+}>, boundary?: boolean): Attachments;
+
+export declare function handleId(attachment: Attachment, type: "source" | "target"): string;
+
+// model/arrange.d.ts
+import { type HierarchyNode } from "./hierarchy.js";
+import type { Measure } from "./measure.js";
+type Link = Readonly<{
+    source: string;
+    target: string;
+    hidden?: boolean;
+}>;
+export type Arrangement = Readonly<{
+    measure: Measure;
+    direction?: "right" | "down";
+    layerGap?: number;
+    siblingGap?: number;
+}>;
+
+export declare function arrangeDiagram<T extends HierarchyNode>(nodes: readonly T[], edges: readonly Link[], options: Arrangement): T[];
+export {};
+
+// model/behavior.d.ts
+import type { NodeLayout } from "./node-layout.js";
+import type { ConnectorSpec, ElementBoxSpec, ModelRef } from "./notation.js";
+export declare const controlKinds: readonly ["start", "done", "terminate", "decision", "merge", "fork", "join"];
+export type ControlKind = (typeof controlKinds)[number];
+
+export type ControlSpec = Readonly<{
+    name?: string;
+    ref?: ModelRef;
+}> & (Readonly<{
+    control: "fork" | "join";
+    orientation?: "horizontal" | "vertical";
+    span?: number;
+}> | Readonly<{
+    control: Exclude<ControlKind, "fork" | "join">;
+}>);
+export type ControlLayout = NodeLayout & Readonly<{
+    control: ControlKind;
+}>;
+
+export declare function layoutControl(spec: ControlSpec): ControlLayout;
+type BehaviorForm = Readonly<{
+    kind: "succession";
+    guard?: string;
+}> | Readonly<{
+    kind: "elseBranch" | "stateSuccession";
+}> | Readonly<{
+    kind: "flow" | "successionFlow";
+    payload: string;
+    name?: string;
+}> | Readonly<{
+    kind: "transition";
+    guard?: string;
+    trigger: string;
+    effect: string;
+}> | Readonly<{
+    kind: "transition";
+    guard: string;
+    trigger?: never;
+    effect?: never;
+}>;
+
+export type BehaviorConnector = Omit<ConnectorSpec, "kind" | "label"> & BehaviorForm;
+
+export declare function behaviorConnector(input: BehaviorConnector): ConnectorSpec;
+
+export declare function stateUsage(input: Omit<ElementBoxSpec, "kind" | "keyword"> & Readonly<{
+    entry?: string;
+    do?: string;
+    exit?: string;
+}>): ElementBoxSpec;
+export {};
+
+// model/clearance.d.ts
+import type { Point } from "./notation.js";
+export type Bounds = Point & Readonly<{
+    width: number;
+    height: number;
+}>;
+export type Span = Readonly<{
+    start: number;
+    end: number;
+}>;
+export type Run = Span & Readonly<{
+    from: Point;
+    to: Point;
+}>;
+
+export declare function expand(box: Bounds, x: number, y?: number): Bounds;
+
+export declare function runs(points: readonly Point[]): Run[];
+
+export declare function clip(run: Run, box: Bounds): Span | null;
+
+export declare function freeSpans(span: Span, cuts: readonly Span[]): Span[];
+
+// model/connector-layout.d.ts
+import { type Bounds } from "./clearance.js";
+import { type ConnectorRule, labelPlan } from "./geometry.js";
+import type { Face } from "./geometry.js";
+import type { Measure } from "./measure.js";
+import type { Point, ConnectorSpec } from "./notation.js";
+
+export type ConnectorInput = Readonly<{
+    source: Point;
+    target: Point;
+    sourcePosition: Face;
+    targetPosition: Face;
+    data?: ConnectorSpec | undefined;
+}>;
+
+export type RouteSpace = Readonly<{
+    obstacles: readonly Bounds[];
+    reserved: readonly Bounds[];
+    onDetour?: () => void;
+    nearbyObstacles?: (area: Bounds) => readonly Bounds[];
+    nearbyReserved?: (area: Bounds) => readonly Bounds[];
+    padding: number;
+}>;
+
+export type ConnectorLayout = Readonly<{
+    data: ConnectorSpec | undefined;
+    rule: ConnectorRule;
+    source: Point;
+    tip: Point;
+    toward: Point;
+    warnings: readonly string[];
+    tooltip: string;
+    path: string;
+    points?: readonly Point[];
+    
+    vertices?: readonly Point[];
+    labelWidth?: number;
+    keyword: boolean;
+    label: string | undefined;
+    plan: ReturnType<typeof labelPlan> | null;
+}>;
+
+export declare function layoutConnector(input: ConnectorInput, measure: Measure, space?: RouteSpace): ConnectorLayout;
+
+// model/delta.d.ts
+import type { ModelSnapshot, ModelElement, ModelRelationship } from "./integration.js";
+type Edits<T> = Readonly<{
+    upsert: readonly T[];
+    remove: readonly string[];
+}>;
+export type ModelDelta = Readonly<{
+    modelId: string;
+    baseRevision: string;
+    revision: string;
+    elements: Edits<ModelElement>;
+    relationships: Edits<ModelRelationship>;
+}>;
+export declare function diffModel(before: ModelSnapshot, after: ModelSnapshot): ModelDelta;
+export declare function applyModelDelta(base: ModelSnapshot, delta: ModelDelta): ModelSnapshot;
+export {};
+
+// model/document.d.ts
+import { type HierarchyNode } from "./hierarchy.js";
+import type { ConnectorSpec, Point, ModelRef } from "./notation.js";
+export type SuspendedLayout = Readonly<{
+    nodes: readonly Readonly<{
+        id: string;
+        type: HierarchyNode["type"];
+        parentId?: string;
+        position: Point;
+        data: {
+            ref: ModelRef;
+            view?: {
+                collapsed?: boolean;
+            };
+        };
+    }>[];
+    edges: readonly Readonly<{
+        id: string;
+        source: string;
+        target: string;
+        sourceHandle?: string | null;
+        targetHandle?: string | null;
+        data: {
+            ref: ModelRef;
+            labelAt?: number;
+            waypoints?: readonly Point[];
+        };
+    }>[];
+}>;
+export type DiagramSettings = Readonly<{
+    id: string;
+    title: string;
+    palette: "standard" | "family";
+    mode: "light" | "dark";
+    grid: number;
+    model?: Readonly<{
+        id: string;
+        revision: string;
+        suspended?: SuspendedLayout;
+    }>;
+    direction?: "right" | "down";
+    viewport?: Point & Readonly<{
+        zoom: number;
+    }>;
+}>;
+type Layer = {
+    hidden?: boolean;
+    zIndex?: number;
+};
+export type DiagramNode = HierarchyNode & Layer & {
+    origin?: [number, number];
+    extent?: "parent";
+};
+export type DiagramEdge = Layer & {
+    id: string;
+    type: "connector";
+    source: string;
+    target: string;
+    sourceHandle?: string | null;
+    targetHandle?: string | null;
+    data?: ConnectorSpec;
+};
+export type DiagramDocument = Readonly<{
+    format: "sysml-diagram";
+    version: 1;
+    settings: DiagramSettings;
+    nodes: DiagramNode[];
+    edges: DiagramEdge[];
+}>;
+type Source = Readonly<{
+    nodes: readonly (HierarchyNode & Layer & {
+        extent?: unknown;
+    })[];
+    edges: readonly (Omit<DiagramEdge, "type"> & {
+        type?: "connector";
+    })[];
+}>;
+
+export declare function createDiagram(graph: Source, options: DiagramSettings): DiagramDocument;
+
+export declare function serializeDiagram(graph: Source, options: DiagramSettings): string;
+
+export declare function parseDiagram(json: string): DiagramDocument;
+export {};
+
+// model/editing.d.ts
+import type { ConnectorLayout } from "./connector-layout.js";
+import { type HierarchyNode, type HierarchyLayout } from "./hierarchy.js";
+import type { Measure } from "./measure.js";
+import type { Point } from "./notation.js";
+export type History<T> = Readonly<{
+    past: readonly T[];
+    present: T;
+    future: readonly T[];
+    gesture?: number | undefined;
+}>;
+export declare function history<T>(present: T): History<T>;
+
+export declare function commit<T>(state: History<T>, present: T, gesture?: number): History<T>;
+export declare function undo<T>(state: History<T>): History<T>;
+export declare function redo<T>(state: History<T>): History<T>;
+export type Guide = Readonly<{
+    axis: "x" | "y";
+    at: number;
+    start: number;
+    end: number;
+}>;
+export type MoveOptions = Readonly<{
+    measure: Measure;
+    grid?: number;
+    hierarchy?: HierarchyLayout;
+    threshold?: number;
+    clearance?: number;
+}>;
+export type MoveResult = Readonly<{
+    position: Point;
+    guides: readonly Guide[];
+}>;
+export declare function snapPoint(p: Point, grid: number): Point;
+
+export declare function resolveMove(nodes: readonly HierarchyNode[], move: Readonly<{
+    id: string;
+    position: Point;
+}>, options: MoveOptions): MoveResult;
+
+export declare function insertBend(layout: ConnectorLayout, segment?: number): Point[];
+
+// model/geometry.d.ts
+import { type Bounds } from "./clearance.js";
+import type { ConnectorKind, Point } from "./notation.js";
+type Glyph = "triangle" | "diamondFilled" | "diamondHollow" | "arrowFilled" | "arrowOpen" | "arrowBarbed" | "circlePlus" | "timeslice" | "none";
+type Adornment = "dots2" | "dots4" | "bar1" | null;
+
+export type ConnectorRule = Readonly<{
+    end: "source" | "target";
+    glyph: Glyph;
+    adorn: Adornment;
+    length: number;
+    title: string;
+    dash?: string;
+    caption?: string;
+}>;
+
+export declare const connectorRegistry: Readonly<Record<ConnectorKind, ConnectorRule>>;
+
+export type Face = "left" | "right" | "top" | "bottom";
+
+export declare const polylineLength: (points: readonly Point[]) => number;
+
+export declare function normalizePoints(points: readonly Point[]): Point[];
+type Faces = Readonly<{
+    sFace: Face;
+    tFace: Face;
+}>;
+type RouteOptions = Faces & Readonly<{
+    source: Point;
+    target: Point;
+    rule: ConnectorRule;
+    obstacles?: readonly Bounds[] | undefined;
+    onDetour?: (() => void) | undefined;
+    nearby?: ((area: Bounds) => readonly Bounds[]) | undefined;
+    waypoints?: readonly Point[] | undefined;
+}>;
+
+export declare function route({ source, target, sFace, tFace, rule, waypoints, obstacles, nearby, onDetour, }: RouteOptions): Point[];
+
+export declare function pointAt(points: readonly Point[], d: number): Point;
+
+export declare function slicePolyline(points: readonly Point[], { start, end }: Readonly<{
+    start: number;
+    end: number;
+}>): Point[];
+
+export declare function trimGlyph(points: readonly Point[], rule: ConnectorRule): Point[];
+
+export declare function roundedPath(points: readonly Point[], radius?: number): string;
+type LabelOptions = Readonly<{
+    labelWidth: number;
+    normalized?: number | undefined;
+    reserved?: readonly Bounds[];
+    padding?: number;
+}>;
+
+export declare function labelPlan(points: readonly Point[], options: LabelOptions): Readonly<{
+    point: Point;
+    gap: readonly [number, number] | null;
+    at: number;
+}>;
+
+export declare function approachWarnings(points: readonly Point[], rule: ConnectorRule, { sFace, tFace }: Faces): string[];
+export {};
+
+// model/hierarchy.d.ts
+import { type ControlLayout, type ControlSpec } from "./behavior.js";
+import type { ElementView } from "./interaction.js";
+import { type Measure } from "./measure.js";
+import type { ElementBoxLayout, PackageLayout } from "./node-layout.js";
+import type { ElementBoxSpec, PackageSpec, Point } from "./notation.js";
+
+export type HierarchyNode = Readonly<{
+    id: string;
+    parentId?: string;
+    position: Point;
+    origin?: readonly [number, number];
+    hidden?: boolean;
+}> & (Readonly<{
+    type: "control";
+    data: ControlSpec;
+}> | Readonly<{
+    type: "package";
+    data: PackageSpec;
+}> | Readonly<{
+    type: "elementBox";
+    data: ElementBoxSpec & Readonly<{
+        view?: ElementView;
+    }>;
+}>);
+type Layout = ElementBoxLayout | PackageLayout | ControlLayout;
+export type Placement = Readonly<{
+    id: string;
+    position: Point;
+    absolute: Point;
+    depth: number;
+    layout: Layout;
+    hidden: boolean;
+}>;
+
+export declare function footprint(layout: Layout, measure: Measure): Readonly<{
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+}>;
+export declare function bodyTop(layout: Layout): number;
+
+export declare function layoutHierarchy(nodes: readonly HierarchyNode[], measure: Measure): readonly Placement[];
+export type HierarchyLayout = (nodes: readonly HierarchyNode[]) => readonly Placement[];
+
+export declare function createHierarchyLayout(measure: Measure): HierarchyLayout;
+export {};
+
+// model/integration.d.ts
+import type { ControlKind } from "./behavior.js";
+import { type DiagramDocument, type DiagramSettings } from "./document.js";
+import { type ConnectorKind, type Point, type Side } from "./notation.js";
+import { type SysmlDeclaration } from "./sysml.js";
+
+export type ModelPort = Readonly<{
+    id: string;
+    name: string;
+    direction?: "in" | "out" | "inout";
+    definition?: string;
+    parameter?: boolean;
+}>;
+export type ModelMember = Readonly<{
+    id: string;
+    group: string;
+    text: string;
+    keyword?: string;
+}>;
+type Declaration<T> = T extends SysmlDeclaration ? Omit<T, "definedBy"> & Readonly<{
+    definitionId?: T["kind"] extends "usage" ? string : never;
+}> : never;
+type DeclarationRecord = Declaration<SysmlDeclaration>;
+export type ModelElement = Readonly<{
+    id: string;
+    name: string;
+}> & ((Readonly<{
+    ports?: readonly ModelPort[];
+    members?: readonly ModelMember[];
+}> & (DeclarationRecord | Readonly<{
+    type: "package";
+}>)) | Readonly<{
+    type: "control";
+    control: ControlKind;
+}>);
+export type ModelEnd = Readonly<{
+    elementId: string;
+    portId?: string;
+}>;
+export type ModelRelationship = Readonly<{
+    id: string;
+    kind: ConnectorKind;
+    source: ModelEnd;
+    target: ModelEnd;
+    label?: string;
+}>;
+export type ModelSnapshot = Readonly<{
+    id: string;
+    revision: string;
+    elements: readonly ModelElement[];
+    relationships: readonly ModelRelationship[];
+}>;
+
+export type ElementOccurrence = Readonly<{
+    id: string;
+    elementId: string;
+    position: Point;
+    parentId?: string;
+    container?: boolean;
+    collapsed?: boolean;
+    ports?: readonly Readonly<{
+        id: string;
+        side: Side;
+        offset?: number;
+    }>[];
+}>;
+export type ViewEnd = Readonly<{
+    occurrenceId: string;
+    side?: Side;
+    inside?: boolean;
+}>;
+export type RelationshipOccurrence = Readonly<{
+    id: string;
+    relationshipId: string;
+    source: ViewEnd;
+    target: ViewEnd;
+}>;
+export type ModelView = Readonly<{
+    settings: Omit<DiagramSettings, "model">;
+    nodes: readonly ElementOccurrence[];
+    edges: readonly RelationshipOccurrence[];
+}>;
+
+export declare function projectModel(model: ModelSnapshot, view: ModelView, previous?: DiagramDocument): DiagramDocument;
+export {};
+
+// model/interaction.d.ts
+import type { ModelRef } from "./notation.js";
+
+export type ViewElementId = string & {
+    readonly __viewElementId: unique symbol;
+};
+
+export declare function viewElementId(value: string): ViewElementId;
+
+export type ElementView = Readonly<{
+    collapsed?: boolean;
+}>;
+
+export type FoldRequest = Readonly<{
+    id: ViewElementId;
+    collapsed: boolean;
+}>;
+
+export type Navigate = (ref: ModelRef) => void;
+
+// model/measure.d.ts
+import type { ElementView } from "./interaction.js";
+import type { Badge, ElementBoxLayout, FoldLayout, PackageLayout, Size } from "./node-layout.js";
+import type { Badges, ElementBoxSpec, ElementKind, FeatureItem, PackageSpec } from "./notation.js";
+
+export type Measure = (text: string, options: Readonly<{
+    font: string;
+}>) => number;
+
+export declare function resolveBadges(badges?: Badges): Badge[];
+
+export declare function classify(spec: ElementBoxSpec): ElementKind;
+
+export declare function itemText(item: FeatureItem): string;
+type TextMetrics = Readonly<{
+    width: number;
+    font: string;
+    measure: Measure;
+}>;
+
+export declare function truncate(text: string, { width, font, measure }: TextMetrics): string;
+
+export declare function layoutFold({ width, height }: Size, radius: number, view: ElementView): FoldLayout;
+
+export declare function layoutElement(spec: ElementBoxSpec, measure: Measure, view?: ElementView): ElementBoxLayout;
+
+export declare function layoutPackage(spec: PackageSpec, measure: Measure): PackageLayout;
+export {};
+
+// model/node-layout.d.ts
+import type { Attachments } from "./anchors.js";
+import type { ModelRef, Point, ElementKind, ElementFamily } from "./notation.js";
+
+export type Badge = Readonly<{
+    glyph: string;
+    tone: "good" | "warn" | "bad" | "dim";
+    title: string;
+}>;
+
+export type TextLayout = Point & Readonly<{
+    key: string;
+    text: string;
+}>;
+
+export type FeatureLayout = TextLayout & Readonly<{
+    full: string;
+    bold: string;
+    ref: ModelRef | undefined;
+}>;
+
+export type CompartmentLayout = Readonly<{
+    key: string;
+    title: TextLayout | null;
+    separator: number | null;
+    items: readonly FeatureLayout[];
+}>;
+
+export type Size = Readonly<{
+    width: number;
+    height: number;
+}>;
+
+export type NodeLayout = Size & Attachments & Readonly<{
+    ref: ModelRef | undefined;
+    name: string;
+    headerHeight: number;
+    rows: readonly CompartmentLayout[];
+    nameLines: readonly TextLayout[];
+}>;
+
+export type ElementBoxLayout = NodeLayout & Readonly<{
+    title: string;
+    kind: ElementKind;
+    family: ElementFamily;
+    reference?: boolean;
+    
+    interiorY?: number;
+    keyword: Point & Readonly<{
+        text: string;
+    }>;
+    badges: readonly (Badge & Point)[];
+    radius: number;
+    footer: FoldLayout | null;
+}>;
+
+export type FoldLayout = Readonly<{
+    y: number;
+    width: number;
+    radius: number;
+    collapsed: boolean;
+    chevron: string;
+}>;
+
+export type PackageLayout = NodeLayout & Readonly<{
+    outline: string;
+    tab: string;
+    placement: "body" | "tab";
+    frame: boolean;
+    dashed: boolean;
+    keyword: TextLayout | null;
+    alias: TextLayout | null;
+}>;
+
+// model/notation.d.ts
+export type ModelRef = string & {
+    readonly __modelRef: unique symbol;
+};
+
+export declare function modelRef(value: string): ModelRef;
+
+export type Point = Readonly<{
+    x: number;
+    y: number;
+}>;
+
+export type Side = "N" | "S" | "E" | "W";
+export declare const elementFamilies: readonly ["part", "item", "requirement", "action", "state", "interface", "port", "constraint", "allocation"];
+
+export type ElementFamily = (typeof elementFamilies)[number] | "other";
+
+export type ElementKind = "definition" | "usage";
+
+export type FeatureItem = string | Readonly<{
+    text: string;
+    ref?: ModelRef;
+    kw?: string;
+}>;
+
+export type Compartment = Readonly<{
+    title?: string;
+    items: readonly FeatureItem[];
+}>;
+
+export type Badges = Readonly<{
+    semantic?: "abstract" | "variation" | "redefinition";
+    diagnostics?: Readonly<{
+        errors?: number;
+        warnings?: number;
+    }>;
+    verification?: "pass" | "fail" | "unverified";
+}>;
+
+export type PortSpec = Readonly<{
+    id: string;
+    side: Side;
+    offset?: number;
+    
+    parameter?: boolean;
+    direction?: "in" | "out" | "inout";
+    name?: string;
+    definition?: string;
+    ref?: ModelRef;
+}>;
+
+export type ElementBoxSpec = Readonly<{
+    keyword: string;
+    
+    container?: Readonly<{
+        minWidth?: number;
+        minHeight?: number;
+        padding?: number;
+    }>;
+    
+    reference?: boolean;
+    name: string;
+    kind?: ElementKind;
+    family?: ElementFamily;
+    ref?: ModelRef;
+    compartments?: readonly Compartment[];
+    badges?: Badges;
+    maxWidth?: number;
+    ports?: readonly PortSpec[];
+}>;
+
+export type PackageSpec = Readonly<{
+    name: string;
+    ref?: ModelRef;
+    namePlacement?: "body" | "tab";
+    keyword?: string;
+    forTarget?: string;
+    dashed?: boolean;
+    compartments?: readonly Compartment[];
+    minWidth?: number;
+    minHeight?: number;
+    maxWidth?: number;
+    
+    frame?: boolean;
+    ports?: readonly PortSpec[];
+}>;
+export declare const connectorKinds: readonly ["subclassification", "definedBy", "compositeOf", "memberOf", "redefines", "references", "association", "variation", "timeslice", "connect", "subsets", "dependency", "binding", "satisfy", "verify", "require", "assume", "assert", "allocate", "perform", "exhibit", "include", "succession", "elseBranch", "stateSuccession", "transition", "flow", "successionFlow"];
+
+export type ConnectorKind = (typeof connectorKinds)[number];
+
+export type ConnectorSpec = Readonly<{
+    kind: ConnectorKind;
+    ref?: ModelRef;
+    label?: string;
+    labelAt?: number;
+    
+    waypoints?: readonly Point[];
+    sourceName?: string;
+    targetName?: string;
+}>;
+
+// model/publication.d.ts
+import type { Bounds } from "./clearance.js";
+import type { ConnectorLayout } from "./connector-layout.js";
+import type { DiagramDocument } from "./document.js";
+import { type Placement } from "./hierarchy.js";
+import type { Measure } from "./measure.js";
+import type { Size } from "./node-layout.js";
+import { type RoutingOptions } from "./routing.js";
+type Layer = Readonly<{
+    id: string;
+    zIndex: number;
+}> & (Readonly<{
+    node: Placement;
+}> | Readonly<{
+    edge: ConnectorLayout;
+}>);
+export type Publication = Readonly<{
+    title: string;
+    mode: "light" | "dark";
+    palette: "standard" | "family";
+    bounds: Bounds;
+    layers: readonly Layer[];
+}>;
+export type PublicationOptions = Readonly<{
+    padding?: number;
+    routing?: RoutingOptions;
+}>;
+
+export declare function layoutPublication(doc: DiagramDocument, measure: Measure, options?: PublicationOptions): Publication;
+declare const paperSizes: {
+    readonly A4: readonly [210, 297];
+    readonly A3: readonly [297, 420];
+    readonly Letter: readonly [215.9, 279.4];
+    readonly Tabloid: readonly [279.4, 431.8];
+};
+export type PageOptions = Readonly<{
+    paper?: keyof typeof paperSizes;
+    orientation?: "portrait" | "landscape";
+    marginMm?: number;
+    layout?: "fit" | "tile";
+    caption?: boolean;
+}>;
+export type PagePlan = Readonly<{
+    paper: Size;
+    area: Bounds;
+    artwork: Size;
+    columns: number;
+    rows: number;
+    caption: boolean;
+}>;
+
+export declare function planPages(size: Size, options?: PageOptions): PagePlan;
+export {};
+
+// model/record-changes.d.ts
+type RecordId = Readonly<{
+    id: string;
+}>;
+export type ChangeSet = Readonly<{
+    added: readonly string[];
+    updated: readonly string[];
+    removed: readonly string[];
+}>;
+export declare function keyed<T extends RecordId>(items: readonly T[]): Map<string, T>;
+export declare function compareRecords<T extends RecordId>(before: readonly T[], after: readonly T[]): ChangeSet;
+export {};
+
+// model/routing.d.ts
+import type { ControlLayout } from "./behavior.js";
+import { type Bounds } from "./clearance.js";
+import { type ConnectorInput, type ConnectorLayout } from "./connector-layout.js";
+import type { Measure } from "./measure.js";
+import type { ElementBoxLayout, PackageLayout } from "./node-layout.js";
+import type { Point } from "./notation.js";
+
+export declare function nodeTextBounds(layout: ElementBoxLayout | PackageLayout | ControlLayout, origin: Point, measure: Measure): readonly Bounds[];
+
+export type RoutingOptions = Readonly<{
+    obstacles?: readonly Bounds[];
+    textBounds?: readonly Bounds[];
+    textPadding?: number;
+    jumpRadius?: number;
+}>;
+
+export type RoutedInput = ConnectorInput & Readonly<{
+    id: string;
+    avoid?: readonly Bounds[];
+}>;
+
+export declare function projectLabel(points: readonly Point[], pointer: Point): number;
+export type ConnectorRouter = (inputs: readonly RoutedInput[], options?: RoutingOptions) => ReadonlyMap<string, ConnectorLayout>;
+
+export declare function createConnectorRouter(measure: Measure): ConnectorRouter;
+
+export declare function layoutConnectors(inputs: readonly RoutedInput[], measure: Measure, options?: RoutingOptions): ReadonlyMap<string, ConnectorLayout>;
+
+// model/synchronization.d.ts
+import { type ModelDelta } from "./delta.js";
+import { type DiagramDocument } from "./document.js";
+import { type ModelSnapshot, type ModelView } from "./integration.js";
+import { type ChangeSet } from "./record-changes.js";
+export type SyncIssue = Readonly<{
+    kind: "node" | "edge";
+    id: string;
+    reason: "element" | "definition" | "parent" | "relationship" | "endpoint" | "port" | "placement";
+    reference: string;
+}>;
+export type SyncResult = Readonly<{
+    model: ModelSnapshot;
+    document: DiagramDocument;
+    issues: readonly SyncIssue[];
+    changes: Readonly<{
+        nodes: ChangeSet;
+        edges: ChangeSet;
+        resetRoutes: readonly string[];
+    }>;
+}>;
+
+export declare function synchronizeModel(model: ModelSnapshot, view: ModelView, previous: DiagramDocument): SyncResult;
+
+export declare function synchronizeDelta(base: ModelSnapshot, delta: ModelDelta, target: Readonly<{
+    view: ModelView;
+    previous: DiagramDocument;
+}>): SyncResult;
+
+// model/sysml.d.ts
+import type { ControlSpec } from "./behavior.js";
+import type { ConnectorKind, ConnectorSpec, ElementBoxSpec, PortSpec } from "./notation.js";
+
+export declare const elementClauses: {
+    readonly attribute: "8.2.3.7";
+    readonly enum: "8.2.3.8";
+    readonly occurrence: "8.2.3.9";
+    readonly "event occurrence": "8.2.3.9";
+    readonly item: "8.2.3.10";
+    readonly part: "8.2.3.11";
+    readonly port: "8.2.3.12";
+    readonly connection: "8.2.3.13";
+    readonly interface: "8.2.3.14";
+    readonly allocation: "8.2.3.15";
+    readonly flow: "8.2.3.16";
+    readonly "succession flow": "8.2.3.16";
+    readonly action: "8.2.3.17";
+    readonly state: "8.2.3.18";
+    readonly calc: "8.2.3.19";
+    readonly constraint: "8.2.3.20";
+    readonly requirement: "8.2.3.21";
+    readonly concern: "8.2.3.21";
+    readonly analysis: "8.2.3.23";
+    readonly verification: "8.2.3.24";
+    readonly "use case": "8.2.3.25";
+    readonly viewpoint: "8.2.3.26";
+    readonly view: "8.2.3.26";
+};
+
+export type SysmlType = keyof typeof elementClauses;
+declare const referenceTypes: readonly ["occurrence", "item", "part", "action", "state", "constraint", "requirement"];
+type ReferenceType = (typeof referenceTypes)[number];
+type Multiplicity = number | "*" | Readonly<{
+    lower: number;
+    upper: number | "*";
+}>;
+type Declaration = Readonly<{
+    kind: "definition";
+    type: SysmlType;
+    modifier?: "abstract" | "variation";
+    definedBy?: never;
+    multiplicity?: never;
+    inherited?: never;
+    reference?: never;
+}> | (Readonly<{
+    kind: "usage";
+    definedBy?: string;
+    multiplicity?: Multiplicity;
+    inherited?: boolean;
+    modifier?: "abstract" | "variation";
+}> & (Readonly<{
+    type: ReferenceType;
+    reference?: boolean;
+}> | Readonly<{
+    type: SysmlType;
+    reference?: never;
+}>));
+
+export type SysmlDeclaration = Declaration & Readonly<{
+    name: string;
+    shortName?: string;
+    aliases?: readonly string[];
+}>;
+export type SysmlElement = Omit<ElementBoxSpec, "keyword" | "kind" | "reference"> & SysmlDeclaration;
+
+export declare function sysmlElement(input: SysmlElement): ElementBoxSpec;
+
+export type NotationFinding = Readonly<{
+    code: "unsupported" | "kind" | "reference" | "source" | "target" | "caption";
+    message: string;
+}>;
+
+export type NotationCheck = Readonly<{
+    clause: string | null;
+    findings: readonly NotationFinding[];
+}>;
+
+export declare function checkElement(element: ElementBoxSpec): NotationCheck;
+
+export type RelationshipEnd = ElementBoxSpec | ControlSpec | PortSpec;
+type End = "action node" | "state node" | "state source" | "decision" | "output parameter" | "input parameter" | "definition" | "usage" | "performer" | "part or definition" | "requirement or definition" | SysmlType;
+type RelationshipRule = Readonly<{
+    clause: string;
+    source?: End;
+    target?: End;
+}>;
+
+export declare const relationshipRules: Readonly<Record<ConnectorKind, RelationshipRule | null>>;
+
+export declare function checkRelationship(edge: ConnectorSpec, source: RelationshipEnd, target: RelationshipEnd): NotationCheck;
+
+export declare function checkControl(spec: ControlSpec, degree: Readonly<{
+    incoming: number;
+    outgoing: number;
+}>, view: "action" | "state"): NotationCheck;
+export {};
+
+// notation/Connector.d.ts
+import { type EdgeProps } from "@xyflow/react";
+import type { JSX } from "react";
+import type { ConnectorEdge } from "./flow-types.js";
+type ConnectorProps = Readonly<EdgeProps<ConnectorEdge>>;
+
+export declare function Connector({ id, data, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, selected, }: ConnectorProps): JSX.Element;
+export {};
+
+// notation/Control.d.ts
+import type { NodeProps } from "@xyflow/react";
+import { type JSX } from "react";
+import type { ControlNode } from "./flow-types.js";
+export declare function Control({ id, data, selected }: Readonly<NodeProps<ControlNode>>): JSX.Element;
+
+// notation/EditOverlay.d.ts
+import { type JSX } from "react";
+import { type Guide } from "../model/editing.js";
+import type { Point } from "../model/notation.js";
+import type { ConnectorEdge } from "./flow-types.js";
+export type EditOverlayProps = Readonly<{
+    guides: readonly Guide[];
+    edge?: ConnectorEdge | undefined;
+    grid?: number;
+    setBends: (id: string, points: readonly Point[]) => void;
+}>;
+export declare function EditOverlay({ guides, edge, grid, setBends, }: EditOverlayProps): JSX.Element | null;
+
+// notation/ElementBox.d.ts
+import type { NodeProps } from "@xyflow/react";
+import { type JSX } from "react";
+import type { ElementBoxNode } from "./flow-types.js";
+type ElementBoxProps = Readonly<NodeProps<ElementBoxNode>>;
+
+export declare function ElementBox({ id, data, selected }: ElementBoxProps): JSX.Element;
+export {};
+
+// notation/Package.d.ts
+import type { NodeProps } from "@xyflow/react";
+import { type JSX } from "react";
+import type { PackageNode } from "./flow-types.js";
+type PackageProps = Readonly<NodeProps<PackageNode>>;
+
+export declare function Package({ id, data, selected }: PackageProps): JSX.Element;
+export {};
+
+// notation/accessibility.d.ts
+import { type KeyboardEvent, type RefObject } from "react";
+import type { DiagramGraph } from "./editor.js";
+export type DiagramItem = Readonly<{
+    kind: "node" | "edge";
+    id: string;
+    label: string;
+}>;
+export type AccessibleGraph = DiagramGraph & Readonly<{
+    items: readonly DiagramItem[];
+}>;
+
+export declare function createAccessibleGraph(): (graph: DiagramGraph) => AccessibleGraph;
+type Navigation = AccessibleGraph & Readonly<{
+    stage: RefObject<HTMLDivElement | null>;
+    focusItem: (item: DiagramItem) => void;
+    onKeyDownCapture: (event: KeyboardEvent<HTMLDivElement>) => void;
+}>;
+
+export declare function useDiagramNavigation(graph: DiagramGraph, detailZoom?: number): Navigation;
+export {};
+
+// notation/anchors.d.ts
+import { type Attachment } from "../model/anchors.js";
+
+export declare function handleId(attachment: Attachment, type: "source" | "target"): string;
+
+// notation/diagram-context.d.ts
+import type { ConnectorLayout } from "../model/connector-layout.js";
+import type { Navigate, FoldRequest } from "../model/interaction.js";
+import type { Measure } from "../model/measure.js";
+
+export type DiagramServices = Readonly<{
+    measure: Measure;
+    
+    overview?: boolean;
+    onNavigate?: Navigate;
+    connectors?: ReadonlyMap<string, ConnectorLayout>;
+    onLabelMove?: (request: Readonly<{
+        id: string;
+        labelAt: number;
+    }>) => void;
+    onFold?: (request: FoldRequest) => void;
+}>;
+export declare const DiagramContext: import("react").Context<Readonly<{
+    measure: Measure;
+    
+    overview?: boolean;
+    onNavigate?: Navigate;
+    connectors?: ReadonlyMap<string, ConnectorLayout>;
+    onLabelMove?: (request: Readonly<{
+        id: string;
+        labelAt: number;
+    }>) => void;
+    onFold?: (request: FoldRequest) => void;
+}> | null>;
+
+export declare function useDiagram(): DiagramServices;
+
+// notation/editor.d.ts
+import { type EdgeChange, type NodeChange } from "@xyflow/react";
+import { type KeyboardEvent } from "react";
+import { type Guide } from "../model/editing.js";
+import type { FoldRequest } from "../model/interaction.js";
+import type { Measure } from "../model/measure.js";
+import type { Point } from "../model/notation.js";
+import type { NotationNode, ConnectorEdge } from "./flow-types.js";
+export type DiagramGraph = Readonly<{
+    nodes: NotationNode[];
+    edges: ConnectorEdge[];
+}>;
+type NodeChanges = NodeChange<NotationNode>[];
+export type DiagramEditor = Readonly<{
+    graph: DiagramGraph;
+    source: DiagramGraph;
+    guides: readonly Guide[];
+    canUndo: boolean;
+    canRedo: boolean;
+    undo: () => void;
+    redo: () => void;
+    reset: () => void;
+    arrange: (direction: "right" | "down") => void;
+    onNodesChange: (changes: NodeChanges) => void;
+    onEdgesChange: (changes: EdgeChange<ConnectorEdge>[]) => void;
+    onFold: (request: FoldRequest) => void;
+    onLabelMove: (request: Readonly<{
+        id: string;
+        labelAt: number;
+    }>) => void;
+    setBends: (id: string, points: readonly Point[]) => void;
+    events: Readonly<{
+        onPointerDownCapture: () => void;
+        onPointerUpCapture: () => void;
+        onPointerCancelCapture: () => void;
+        onKeyDownCapture: (event: KeyboardEvent) => void;
+    }>;
+}>;
+
+export declare function useDiagramEditor(initial: DiagramGraph, measure: Measure, grid?: number): DiagramEditor;
+export {};
+
+// notation/flow-types.d.ts
+import type { Edge, Node } from "@xyflow/react";
+import type { ControlSpec } from "../model/behavior.js";
+import type { ElementView } from "../model/interaction.js";
+import type { ElementBoxSpec, PackageSpec, ConnectorSpec } from "../model/notation.js";
+
+export type ElementBoxNode = Node<ElementBoxSpec & Readonly<{
+    view?: ElementView;
+}>, "elementBox">;
+
+export type PackageNode = Node<PackageSpec, "package">;
+
+export type ControlNode = Node<ControlSpec, "control">;
+
+export type NotationNode = ElementBoxNode | PackageNode | ControlNode;
+
+export type ConnectorEdge = Edge<ConnectorSpec, "connector">;
+
+// notation/hierarchy.d.ts
+import { type HierarchyLayout } from "../model/hierarchy.js";
+import type { Measure } from "../model/measure.js";
+import type { NotationNode, ConnectorEdge } from "./flow-types.js";
+
+export declare function layoutFlowHierarchy(nodes: readonly NotationNode[], edges: readonly ConnectorEdge[], measure: Measure): Readonly<{
+    nodes: NotationNode[];
+    edges: ConnectorEdge[];
+}>;
+type Graph = Readonly<{
+    nodes: NotationNode[];
+    edges: ConnectorEdge[];
+}>;
+export declare function createFlowHierarchy(hierarchy: HierarchyLayout): (nodes: readonly NotationNode[], edges: readonly ConnectorEdge[]) => Graph;
+export {};
+
+// notation/registry.d.ts
+import { Connector } from "./Connector.js";
+import { Control } from "./Control.js";
+import { ElementBox } from "./ElementBox.js";
+import { Package } from "./Package.js";
+export declare const nodeTypes: {
+    readonly control: typeof Control;
+    readonly elementBox: typeof ElementBox;
+    readonly package: typeof Package;
+};
+export declare const edgeTypes: {
+    readonly connector: typeof Connector;
+};
+
+// notation/routing.d.ts
+import type { ConnectorLayout } from "../model/connector-layout.js";
+import { type Measure } from "../model/measure.js";
+import { type RoutingOptions } from "../model/routing.js";
+import { type NotationCheck } from "../model/sysml.js";
+import type { ConnectorEdge, NotationNode } from "./flow-types.js";
+type Routes = ReadonlyMap<string, ConnectorLayout>;
+export type FlowRouter = (nodes: readonly NotationNode[], edges: readonly ConnectorEdge[]) => Routes;
+
+export declare function createFlowRouter(measure: Measure, routing?: RoutingOptions): FlowRouter;
+
+export declare function layoutFlowConnectors(nodes: readonly NotationNode[], edges: readonly ConnectorEdge[], services: Readonly<{
+    measure: Measure;
+    routing?: RoutingOptions;
+}>): ReadonlyMap<string, ConnectorLayout>;
+
+export declare function checkFlowRelationship(edge: ConnectorEdge, nodes: readonly NotationNode[]): NotationCheck | undefined;
+export {};
+
+// styles.d.ts
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 David Dunnock <dunnoda@gmail.com>
+
+// oxlint-disable-next-line unicorn/require-module-specifiers -- mark this side-effect-only asset as a module
+export {};
+
+// svg/ConnectorSvg.d.ts
+import type { JSX, ReactNode } from "react";
+import type { ConnectorLayout } from "../model/connector-layout.js";
+import type { Navigate } from "../model/interaction.js";
+
+export type ConnectorSvgProps = Readonly<{
+    layout: ConnectorLayout;
+    onNavigate?: Navigate | undefined;
+    selected?: boolean | undefined;
+    onLabelMove?: ((at: number) => void) | undefined;
+    children?: ReactNode;
+}>;
+
+export declare function ConnectorSvg({ layout, selected, onNavigate, children, onLabelMove, }: ConnectorSvgProps): JSX.Element;
+
+// svg/ControlSvg.d.ts
+import type { JSX } from "react";
+import type { ControlLayout } from "../model/behavior.js";
+import type { Navigate } from "../model/interaction.js";
+export type ControlSvgProps = Readonly<{
+    layout: ControlLayout;
+    selected?: boolean | undefined;
+    onNavigate?: Navigate | undefined;
+}>;
+export declare function ControlSvg({ layout, selected, onNavigate }: ControlSvgProps): JSX.Element;
+
+// svg/DiagramSvg.d.ts
+import type { JSX } from "react";
+import type { Publication } from "../model/publication.js";
+import { type NotationTheme } from "./theme.js";
+export type DiagramSvgProps = Readonly<{
+    publication: Publication;
+    theme?: NotationTheme;
+    transparent?: boolean;
+}>;
+export declare function DiagramSvg({ publication, theme, transparent, }: DiagramSvgProps): JSX.Element;
+
+// svg/ElementBoxSvg.d.ts
+import { type JSX } from "react";
+import type { Navigate } from "../model/interaction.js";
+import type { ElementBoxLayout } from "../model/node-layout.js";
+
+export type ElementBoxSvgProps = Readonly<{
+    layout: ElementBoxLayout;
+    selected?: boolean | undefined;
+    overview?: boolean;
+    onNavigate?: Navigate | undefined;
+    onToggleCompartments?: (request: Readonly<{
+        collapsed: boolean;
+    }>) => void;
+}>;
+
+export declare function ElementBoxSvg({ layout, selected, overview, onNavigate, onToggleCompartments, }: ElementBoxSvgProps): JSX.Element;
+
+// svg/PackageSvg.d.ts
+import type { JSX } from "react";
+import type { Navigate } from "../model/interaction.js";
+import type { PackageLayout } from "../model/node-layout.js";
+
+export type PackageSvgProps = Readonly<{
+    layout: PackageLayout;
+    selected?: boolean | undefined;
+    overview?: boolean;
+    onNavigate?: Navigate | undefined;
+}>;
+
+export declare function PackageSvg({ layout, selected, overview, onNavigate, }: PackageSvgProps): JSX.Element;
+
+// svg/theme.d.ts
+import type { CSSProperties } from "react";
+import { type ElementFamily } from "../model/notation.js";
+
+export declare const colorRoles: readonly ["background", "paper", "ink", "muted", "edge", "outline", "keyword", "header", "separator", "selection", "success", "warning", "error"];
+type ColorRole = (typeof colorRoles)[number];
+type Family = ElementFamily | "package";
+type FamilyColors = Readonly<{
+    accent?: string;
+    header?: string;
+}>;
+
+export type NotationTheme = Readonly<{
+    palette?: "standard" | "family";
+    mode?: "light" | "dark";
+    colors?: Readonly<Partial<Record<ColorRole, string>>>;
+    families?: Readonly<Partial<Record<Family, FamilyColors>>>;
+}>;
+type Variable = `--sysml-${ColorRole | `${Family}-${keyof FamilyColors}`}`;
+type Variables = Partial<Record<Variable, string>>;
+
+export type NotationThemeProps = Readonly<{
+    className: string;
+    style: Readonly<CSSProperties & Variables>;
+}>;
+
+export declare function notationTheme(theme?: NotationTheme): NotationThemeProps;
+export {};

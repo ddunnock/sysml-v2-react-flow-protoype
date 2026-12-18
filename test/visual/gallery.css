@@ -1,0 +1,136 @@
+body {
+  margin: 0;
+  font:
+    14px Arial,
+    sans-serif;
+  font-synthesis: none;
+}
+main {
+  padding: 44px max(32px, calc((100% - 1056px)/2)) 64px;
+  width: 1056px;
+  background: var(--diagram-bg);
+  color: var(--ink);
+}
+header,
+nav,
+.packages,
+.families,
+.specimen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+small {
+  color: var(--selection);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+h1 {
+  font-size: 31px;
+  letter-spacing: -0.035em;
+  margin: 6px 0 0;
+}
+h2 {
+  margin: 36px 0 12px;
+  font-size: 18px;
+}
+nav {
+  gap: 6px;
+}
+button {
+  padding: 9px 14px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--separator);
+  border-radius: 6px;
+  cursor: pointer;
+}
+button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+.sheet {
+  width: 1056px;
+  box-sizing: border-box;
+  background: var(--paper);
+  outline: 1px solid var(--separator);
+  color: var(--ink);
+}
+.samples {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+figure {
+  margin: 0;
+  padding: 20px 22px 8px;
+  border-bottom: 1px solid var(--separator);
+}
+figure:not(:nth-child(3n)) {
+  border-right: 1px solid var(--separator);
+}
+figcaption {
+  color: var(--muted);
+  font-size: 13px;
+}
+.specimen {
+  height: 198px;
+  justify-content: center;
+}
+.families {
+  padding: 24px 20px;
+}
+.packages {
+  padding: 30px 52px;
+}
+.frame {
+  position: relative;
+  background: var(--diagram-bg);
+}
+.child {
+  position: absolute;
+  inset: 24px 0 0;
+  display: grid;
+  place-items: center;
+}
+.lines {
+  padding: 14px 28px;
+}
+.lines svg {
+  display: block;
+}
+.palette-editor,
+.palette-editor label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.palette-editor {
+  margin-top: 24px;
+  padding: 14px 20px;
+  background: var(--paper);
+  border: 1px solid var(--separator);
+  gap: 30px;
+}
+.palette-editor button {
+  margin-left: auto;
+}
+.palette-editor input {
+  width: 36px;
+  height: 28px;
+  cursor: pointer;
+}
+.controls {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+.controls figure {
+  text-align: center;
+  border: 0;
+  padding: 22px 6px;
+}
+.controls figure div {
+  display: grid;
+  place-items: center;
+  height: 64px;
+}

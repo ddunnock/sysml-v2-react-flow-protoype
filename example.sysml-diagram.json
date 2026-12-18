@@ -1,0 +1,96 @@
+{
+  "format": "sysml-diagram",
+  "version": 1,
+  "settings": {
+    "id": "drive",
+    "title": "Propulsion motor and its definition",
+    "palette": "family",
+    "mode": "light",
+    "grid": 0
+  },
+  "nodes": [
+    {
+      "id": "drive",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "type": "package",
+      "data": {
+        "name": "Propulsion",
+        "frame": true
+      }
+    },
+    {
+      "id": "motor",
+      "position": {
+        "x": 82,
+        "y": 115
+      },
+      "parentId": "drive",
+      "origin": [0, 0.5],
+      "type": "elementBox",
+      "data": {
+        "name": "motor : TractionMotor",
+        "keyword": "part",
+        "ports": [
+          {
+            "id": "power",
+            "side": "W",
+            "name": "power",
+            "direction": "in"
+          }
+        ],
+        "compartments": [
+          {
+            "items": ["peakPower = kW(250)", "maxSpeed = rpm(18000)"],
+            "title": "attributes"
+          }
+        ],
+        "badges": {
+          "verification": "pass"
+        }
+      }
+    },
+    {
+      "id": "definition",
+      "position": {
+        "x": 410,
+        "y": 115
+      },
+      "parentId": "drive",
+      "origin": [0, 0.5],
+      "type": "elementBox",
+      "data": {
+        "name": "TractionMotor",
+        "keyword": "part def",
+        "compartments": [
+          {
+            "items": [
+              {
+                "text": "power : HVDCPort",
+                "kw": "in"
+              }
+            ],
+            "title": "ports"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "type",
+      "type": "connector",
+      "source": "motor",
+      "target": "definition",
+      "zIndex": 2,
+      "sourceHandle": "side:E:source",
+      "targetHandle": "side:W:target",
+      "data": {
+        "kind": "definedBy",
+        "label": "defined by"
+      }
+    }
+  ]
+}

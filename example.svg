@@ -1,0 +1,294 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Propulsion motor and its definition" width="637" height="246" viewBox="-22 -22 637 246" class="sysml-notation family-colors"><title>Propulsion motor and its definition</title><style>/* Override these public tokens on the diagram root. Each root starts a fresh scope. */
+:where(.sysml-notation) {
+  --sysml-paper: #fff;
+  --sysml-ink: #19242c;
+  --sysml-muted: #5e6b7e;
+  --sysml-edge: #303b40;
+  --sysml-outline: #29353a;
+  --sysml-separator: initial;
+  --sheet-separator: #9fa9af;
+  --sysml-keyword: #4e5b64;
+  --sysml-header: transparent;
+  --sysml-warning: #a36b26;
+  --sysml-error: #ad3832;
+  --sysml-success: #29794b;
+  --sysml-selection: #1e7a8c;
+  --sysml-background: #f7f8f6;
+  --sysml-part-accent: initial;
+  --sysml-part-header: initial;
+  --sysml-item-accent: initial;
+  --sysml-item-header: initial;
+  --sysml-requirement-accent: initial;
+  --sysml-requirement-header: initial;
+  --sysml-action-accent: initial;
+  --sysml-action-header: initial;
+  --sysml-state-accent: initial;
+  --sysml-state-header: initial;
+  --sysml-interface-accent: initial;
+  --sysml-interface-header: initial;
+  --sysml-port-accent: initial;
+  --sysml-port-header: initial;
+  --sysml-constraint-accent: initial;
+  --sysml-constraint-header: initial;
+  --sysml-allocation-accent: initial;
+  --sysml-allocation-header: initial;
+  --sysml-other-accent: initial;
+  --sysml-other-header: initial;
+  --sysml-package-accent: initial;
+  --sysml-package-header: initial;
+  --node-separator: var(--sheet-separator);
+}
+:where(.sysml-notation.dark) {
+  --sysml-paper: #20282f;
+  --sysml-ink: #eceff0;
+  --sysml-muted: #a8b4bf;
+  --sysml-edge: #c4ced3;
+  --sysml-outline: #c4ced3;
+  --sheet-separator: #4b565d;
+  --sysml-keyword: #b7c2c9;
+  --sysml-header: transparent;
+  --sysml-warning: #e5ad5b;
+  --sysml-error: #f18e83;
+  --sysml-success: #75c78e;
+  --sysml-selection: #70bcc6;
+  --sysml-background: #161e25;
+}
+
+/* Keep the original class as an alias for existing diagrams. */
+:where(.sysml-notation:is(.family-colors, .brand)) {
+  --node-separator: #cbd3d4;
+  --sysml-part-accent: #2e6f9e;
+  --sysml-part-header: #e9f1f7;
+  --sysml-item-accent: #4a7290;
+  --sysml-item-header: #eaf0f4;
+  --sysml-requirement-accent: #2e7d52;
+  --sysml-requirement-header: #e9f3ed;
+  --sysml-action-accent: #6b5b9a;
+  --sysml-action-header: #efecf6;
+  --sysml-state-accent: #2a7f8a;
+  --sysml-state-header: #e6f2f4;
+  --sysml-interface-accent: #a06a26;
+  --sysml-interface-header: #f7efe3;
+  --sysml-port-accent: #a06a26;
+  --sysml-port-header: #f7efe3;
+  --sysml-constraint-accent: #96474f;
+  --sysml-constraint-header: #f6eaec;
+  --sysml-allocation-accent: #54707d;
+  --sysml-allocation-header: #eaf0f2;
+  --sysml-other-accent: #5a6570;
+  --sysml-other-header: #eeefec;
+  --sysml-package-accent: #8a6f2f;
+  --sysml-package-header: #f5edd8;
+}
+:where(.sysml-notation:is(.family-colors, .brand).dark) {
+  --node-separator: #46535b;
+  --sysml-part-accent: #6aa9d4;
+  --sysml-part-header: #1e2c38;
+  --sysml-item-accent: #7fa3bd;
+  --sysml-item-header: #202b33;
+  --sysml-requirement-accent: #66b58c;
+  --sysml-requirement-header: #1e3127;
+  --sysml-action-accent: #a294cc;
+  --sysml-action-header: #28233a;
+  --sysml-state-accent: #67b3bd;
+  --sysml-state-header: #1d3134;
+  --sysml-interface-accent: #cfa05e;
+  --sysml-interface-header: #352a18;
+  --sysml-port-accent: #cfa05e;
+  --sysml-port-header: #352a18;
+  --sysml-constraint-accent: #c98a92;
+  --sysml-constraint-header: #372327;
+  --sysml-allocation-accent: #8fadba;
+  --sysml-allocation-header: #212e34;
+  --sysml-other-accent: #9aa4ad;
+  --sysml-other-header: #262b30;
+  --sysml-package-accent: #cfae5e;
+  --sysml-package-header: #33290f;
+}
+
+.sysml-notation {
+  --paper: var(--sysml-paper);
+  --ink: var(--sysml-ink);
+  --muted: var(--sysml-muted);
+  --edge-ink: var(--sysml-edge);
+  --outline: var(--sysml-outline);
+  --separator: var(--sysml-separator, var(--sheet-separator));
+  --keyword: var(--sysml-keyword);
+  --header-fill: var(--sysml-header);
+  --warn: var(--sysml-warning);
+  --bad: var(--sysml-error);
+  --good: var(--sysml-success);
+  --selection: var(--sysml-selection);
+  --diagram-bg: var(--sysml-background);
+}
+:where(.sysml-notation) .notation-node[data-family="part"] {
+  --family: var(--sysml-part-accent);
+  --family-bg: var(--sysml-part-header);
+}
+:where(.sysml-notation) .notation-node[data-family="item"] {
+  --family: var(--sysml-item-accent);
+  --family-bg: var(--sysml-item-header);
+}
+:where(.sysml-notation) .notation-node[data-family="requirement"] {
+  --family: var(--sysml-requirement-accent);
+  --family-bg: var(--sysml-requirement-header);
+}
+:where(.sysml-notation) .notation-node[data-family="action"] {
+  --family: var(--sysml-action-accent);
+  --family-bg: var(--sysml-action-header);
+}
+:where(.sysml-notation) .notation-node[data-family="state"] {
+  --family: var(--sysml-state-accent);
+  --family-bg: var(--sysml-state-header);
+}
+:where(.sysml-notation) .notation-node[data-family="interface"] {
+  --family: var(--sysml-interface-accent);
+  --family-bg: var(--sysml-interface-header);
+}
+:where(.sysml-notation) .notation-node[data-family="port"] {
+  --family: var(--sysml-port-accent);
+  --family-bg: var(--sysml-port-header);
+}
+:where(.sysml-notation) .notation-node[data-family="constraint"] {
+  --family: var(--sysml-constraint-accent);
+  --family-bg: var(--sysml-constraint-header);
+}
+:where(.sysml-notation) .notation-node[data-family="allocation"] {
+  --family: var(--sysml-allocation-accent);
+  --family-bg: var(--sysml-allocation-header);
+}
+:where(.sysml-notation) .notation-node[data-family="other"] {
+  --family: var(--sysml-other-accent);
+  --family-bg: var(--sysml-other-header);
+}
+:where(.sysml-notation) .notation-node[data-family="package"] {
+  --family: var(--sysml-package-accent);
+  --family-bg: var(--sysml-package-header);
+}
+:where(.sysml-notation) .notation-node {
+  --outline: var(--family, var(--sysml-outline));
+  --keyword: var(--family, var(--sysml-keyword));
+  --header-fill: var(--family-bg, var(--sysml-header));
+  --separator: var(--sysml-separator, var(--node-separator));
+}
+
+:where(.sysml-notation) .notation-svg {
+  overflow: visible;
+  display: block;
+  fill: var(--ink);
+}
+:where(.sysml-notation) .element-outline {
+  stroke: var(--outline);
+  pointer-events: none;
+}
+:where(.sysml-notation) .is-selected .element-outline {
+  stroke: var(--selection);
+}
+:where(.sysml-notation) .reference:hover {
+  text-decoration: underline;
+  cursor: pointer;
+}
+:where(.sysml-notation) .fold-button {
+  cursor: pointer;
+  outline: none;
+}
+:where(.sysml-notation) .fold-button:focus-visible rect,
+:where(.sysml-notation) .fold-button:hover rect {
+  fill: var(--header-fill);
+  stroke: var(--selection);
+  stroke-width: 1;
+}
+:where(.sysml-notation) .badge-good {
+  fill: var(--good);
+}
+:where(.sysml-notation) .badge-bad {
+  fill: var(--bad);
+}
+:where(.sysml-notation) .badge-warn {
+  fill: var(--warn);
+}
+:where(.sysml-notation) .badge-dim {
+  fill: var(--muted);
+}
+:where(.sysml-notation) .port-label {
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+:where(.sysml-notation) .sysml-edge.selected {
+  --edge-ink: var(--selection);
+}
+:where(.sysml-notation) .connector-label {
+  cursor: grab;
+  pointer-events: all;
+  touch-action: none;
+  user-select: none;
+}
+:where(.sysml-notation) .connector-label:active {
+  cursor: grabbing;
+}
+:where(.sysml-notation) .connector-label:focus-visible {
+  outline: 1px solid var(--selection);
+  outline-offset: 3px;
+}
+
+/* The open interior must pass pointer events to edges below the parent wrapper. */
+:where(.sysml-notation) .react-flow__node:has(.notation-node[data-container]) {
+  pointer-events: none !important;
+}
+:where(.sysml-notation) .notation-node[data-container] > :is(g, rect:not(.element-outline), text) {
+  pointer-events: visiblePainted;
+}
+
+:where(.sysml-notation) .edit-overlay {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 1001;
+  stroke: var(--selection);
+}
+.sysml-notation .bend-handle {
+  position: absolute;
+  pointer-events: all;
+  touch-action: none;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 2px solid var(--selection);
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 0 0 2px var(--paper);
+  z-index: 1002;
+  cursor: grab;
+}
+.sysml-notation .bend-handle:is(:hover, :focus-visible, :active) {
+  background: var(--selection);
+  outline: 2px solid var(--paper);
+}
+
+/* Keep keyboard focus distinct from the selected stroke in both palettes. */
+.sysml-notation .react-flow__node:focus-visible,
+.sysml-notation [role="link"]:focus-visible,
+.sysml-notation .fold-button:focus-visible,
+.sysml-notation .connector-label:focus-visible {
+  outline: 3px solid var(--selection);
+  outline-offset: 4px;
+}
+.sysml-notation .react-flow__edge:focus-visible .react-flow__edge-path {
+  stroke: var(--selection) !important;
+  stroke-width: 4 !important;
+  vector-effect: non-scaling-stroke;
+}
+@media (forced-colors: active) {
+  .sysml-notation :focus-visible {
+    outline: 3px solid Highlight;
+  }
+  .sysml-notation .react-flow__edge:focus-visible .react-flow__edge-path {
+    stroke: Highlight !important;
+  }
+}
+</style><rect x="-22" y="-22" width="637" height="246" fill="var(--paper)"></rect><g data-node-id="drive"><g transform="translate(0 0)"><svg xmlns="http://www.w3.org/2000/svg" width="593" height="202" font-family="Arial, Helvetica, sans-serif" class="notation-node package-node notation-svg" role="group" aria-label="Package Propulsion" data-family="package"><title>Package Propulsion</title><path d="M 0.75 24 V 0.75 H 100 L 112 24 H 592.25 V 201.25 H 0.75 Z" fill="transparent"></path><path d="M 0.75 24 V 0.75 H 100 L 112 24 Z" fill="var(--header-fill)"></path><path d="M 0.75 24 V 0.75 H 100 L 112 24 H 592.25 V 201.25 H 0.75 Z" class="element-outline" stroke-width="1.5" fill="none"></path><g><text x="10" y="17" font-size="14" font-weight="700" text-anchor="start"><title>Propulsion</title>Propulsion</text></g></svg></g></g><g data-node-id="motor"><g transform="translate(82 52)"><svg xmlns="http://www.w3.org/2000/svg" width="192" height="126" font-family="Arial, Helvetica, sans-serif" class="notation-node notation-svg" role="group" aria-label="part motor : TractionMotor" data-kind="usage" data-family="part"><title>part motor : TractionMotor</title><defs><clipPath id="_R_k_"><rect width="192" height="126" rx="8"></rect></clipPath></defs><rect x="0.75" y="0.75" width="190.5" height="124.5" rx="8" fill="var(--paper)"></rect><rect width="192" height="50" fill="var(--header-fill)" clip-path="url(#_R_k_)"></rect><g><text x="90.5" y="18" font-size="11" font-weight="400" text-anchor="middle" fill="var(--keyword)">«part»</text><text x="96" y="36" font-size="13" font-weight="700" text-anchor="middle"><title>motor : TractionMotor</title>motor : TractionMotor</text></g><text x="183" y="18" font-size="10.5" font-weight="600" text-anchor="end" class="badge-good"><title>pass</title>✓</text><line x1="0" x2="192" y1="50" y2="50" stroke="var(--outline)" stroke-width="1.5"></line><g><text x="96" y="64" text-anchor="middle" font-size="10.5" font-style="italic" font-weight="400" fill="var(--muted)">attributes</text><text x="12" y="80" font-size="12" font-weight="400"><title>peakPower = kW(250)</title>peakPower = kW(250)</text><text x="12" y="97" font-size="12" font-weight="400"><title>maxSpeed = rpm(18000)</title>maxSpeed = rpm(18000)</text></g><rect x="0.75" y="0.75" width="190.5" height="124.5" rx="8" fill="none" class="element-outline" stroke-width="1.5"></rect><g transform="translate(0 63)" class="sysml-port"><title>power (in)</title><rect x="-9" y="-9" width="18" height="18" rx="4" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5"></rect><g transform="rotate(180)"><line x1="-6" x2="6" y1="0" y2="0" stroke="var(--ink)" stroke-width="1.3"></line><path d="M -1 -4 L -5 0 L -1 4" fill="none" stroke="var(--ink)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"></path></g><text x="-12" y="-13" text-anchor="end" font-size="10" font-weight="400" class="port-label">power</text></g></svg></g></g><g data-node-id="definition"><g transform="translate(410 60.5)"><svg xmlns="http://www.w3.org/2000/svg" width="159" height="109" font-family="Arial, Helvetica, sans-serif" class="notation-node notation-svg" role="group" aria-label="part def TractionMotor" data-kind="definition" data-family="part"><title>part def TractionMotor</title><defs><clipPath id="_R_s_"><rect width="159" height="109" rx="0"></rect></clipPath></defs><rect x="0.75" y="0.75" width="157.5" height="107.5" rx="0" fill="var(--paper)"></rect><rect width="159" height="50" fill="var(--header-fill)" clip-path="url(#_R_s_)"></rect><g><text x="79.5" y="18" font-size="11" font-weight="400" text-anchor="middle" fill="var(--keyword)">«part def»</text><text x="79.5" y="36" font-size="13" font-weight="700" text-anchor="middle"><title>TractionMotor</title>TractionMotor</text></g><line x1="0" x2="159" y1="50" y2="50" stroke="var(--outline)" stroke-width="1.5"></line><g><text x="79.5" y="64" text-anchor="middle" font-size="10.5" font-style="italic" font-weight="400" fill="var(--muted)">ports</text><text x="12" y="80" font-size="12" font-weight="400"><title>in power : HVDCPort</title><tspan font-size="12" font-weight="700">in</tspan> power : HVDCPort</text></g><rect x="0.75" y="0.75" width="157.5" height="107.5" rx="0" fill="none" class="element-outline" stroke-width="1.5"></rect></svg></g></g><g data-edge-id="type"><g font-family="Arial, Helvetica, sans-serif" data-kind="definedBy" class="sysml-edge"><title>Defined by — definition
+defined by</title><g><path d="M 274,115 L 291.15,115 M 373.15,115 L 390.3,115" stroke="var(--edge-ink)" stroke-width="1.5" fill="none"></path><g transform="translate(410 115) rotate(0)" stroke="var(--edge-ink)" stroke-width="1.5" stroke-linejoin="round" pointer-events="none"><path d="M 0 0 L -12 -6 L -12 6 Z" fill="var(--paper)"></path><circle cx="-16.5" cy="-2.2" r="1.6" fill="var(--edge-ink)" stroke="none"></circle><circle cx="-16.5" cy="2.2" r="1.6" fill="var(--edge-ink)" stroke="none"></circle></g></g><text x="332.15" y="119" text-anchor="middle" font-size="11" font-weight="400" paint-order="stroke" stroke="none" stroke-width="5" stroke-linejoin="round" fill="var(--ink)">defined by</text></g></g></svg>
